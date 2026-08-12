@@ -1,0 +1,2353 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>版本開發排程表</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --header-bg: #FBEFE0;
+    --header-bg-2: #F6DFC2;
+    --body-bg: #FFFFFF;
+    --border: #DED4C2;
+    --border-strong: #C9BB9E;
+    --text: #3A3530;
+    --text-soft: #7A6F5F;
+    --edit-bg: #E9F5EC;
+    --edit-border: #8FC79E;
+    --danger: #B3452F;
+    --danger-bg: #FBEAE5;
+    --accent: #C97A3D;
+    --accent-soft: #E8D6BE;
+    --month-bg: #FCF6EC;
+    --shadow: 0 1px 2px rgba(58,53,48,0.06), 0 2px 8px rgba(58,53,48,0.04);
+    --radius: 6px;
+    font-family: "Noto Sans TC","Microsoft JhengHei","PingFang TC",-apple-system,BlinkMacSystemFont,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:#F3EEE4;
+    color:var(--text);
+    padding:28px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app-wrap{
+    max-width:1400px;
+    margin:0 auto;
+  }
+  .toolbar{
+    background:var(--body-bg);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:16px 20px;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .toolbar h1{
+    font-size:19px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:0.5px;
+    white-space:nowrap;
+  }
+  .toolbar .btn-group{display:flex; gap:8px; flex-wrap:wrap;}
+  .btn{
+    border:1px solid var(--border-strong);
+    background:#fff;
+    color:var(--text);
+    padding:7px 14px;
+    border-radius:5px;
+    font-size:13px;
+    cursor:pointer;
+    font-weight:600;
+    transition:background .12s, box-shadow .12s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:#FAF5EC;}
+  .btn-primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+  }
+  .btn-primary:hover{background:#B76A2F;}
+  .btn-icon{
+    padding:5px 8px;
+    font-size:12px;
+    border-radius:4px;
+    line-height:1;
+  }
+  .btn-ghost{
+    background:transparent;
+    border:1px solid transparent;
+    color:var(--text-soft);
+  }
+  .btn-ghost:hover{background:#F2EBDC; color:var(--text);}
+  .btn-danger-ghost{color:var(--danger);}
+  .btn-danger-ghost:hover{background:var(--danger-bg);}
+  .search-wrap{
+    margin-left:auto;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex:1;
+    min-width:220px;
+    max-width:340px;
+  }
+  .search-wrap input{
+    width:100%;
+    padding:7px 10px;
+    border:1px solid var(--border-strong);
+    border-radius:5px;
+    font-size:13px;
+    background:#FDFBF7;
+  }
+  .search-wrap input:focus{outline:2px solid var(--accent-soft); border-color:var(--accent);}
+  .auth-bar{
+    background:var(--body-bg);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:10px 20px;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    font-size:13px;
+  }
+  .auth-bar input{
+    padding:6px 9px;
+    border:1px solid var(--border-strong);
+    border-radius:5px;
+    font-size:13px;
+    width:170px;
+  }
+  .role-tag{
+    font-size:11px;
+    font-weight:700;
+    padding:2px 8px;
+    border-radius:10px;
+    letter-spacing:0.3px;
+  }
+  .role-tag.editor{ background:#E1F0E4; color:#2E6B3E; }
+  .role-tag.viewer{ background:#EFE9DC; color:var(--text-soft); }
+  .role-tag.guest{ background:#F2EBDC; color:var(--text-soft); }
+  .auth-error{ color:var(--danger); font-size:12px; }
+  .meta-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12px;
+    color:var(--text-soft);
+    padding:0 4px 10px;
+  }
+  .toast{
+    position:fixed;
+    bottom:24px;
+    right:24px;
+    background:#2E3B2F;
+    color:#fff;
+    padding:10px 18px;
+    border-radius:6px;
+    font-size:13px;
+    box-shadow:var(--shadow);
+    opacity:0;
+    transform:translateY(8px);
+    transition:opacity .2s, transform .2s;
+    pointer-events:none;
+    z-index:999;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+
+  .table-wrap{
+    background:var(--body-bg);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    overflow-x:auto;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13.5px;
+    min-width:1080px;
+  }
+  thead th{
+    background:linear-gradient(180deg, var(--header-bg) 0%, var(--header-bg-2) 100%);
+    border:1px solid var(--border);
+    padding:10px 12px;
+    text-align:left;
+    font-weight:700;
+    color:var(--text);
+    position:sticky;
+    top:0;
+    z-index:2;
+    white-space:nowrap;
+  }
+  tbody td{
+    border:1px solid var(--border);
+    padding:8px 12px;
+    vertical-align:top;
+    background:var(--body-bg);
+  }
+  td.col-month{
+    background:var(--month-bg);
+    font-weight:700;
+    vertical-align:middle;
+    min-width:110px;
+  }
+  td.col-version{
+    vertical-align:middle;
+    min-width:150px;
+  }
+  td.col-date{ min-width:120px; vertical-align:middle;}
+  td.col-item{ min-width:220px; }
+  td.col-category{ min-width:170px; }
+  td.col-unit{ min-width:110px; }
+  .unit-chip{
+    display:inline-block;
+    font-size:11.5px;
+    font-weight:600;
+    padding:2px 8px;
+    border-radius:10px;
+    background:#EDEAF6;
+    color:#5A4A8F;
+    letter-spacing:0.2px;
+  }
+  .cat-chip{
+    display:inline-block;
+    font-size:11px;
+    font-weight:700;
+    padding:2px 8px;
+    border-radius:10px;
+    margin:2px 4px 2px 0;
+    letter-spacing:0.2px;
+  }
+  .cat-chip.cat-pa{ background:#E4EEF8; color:#2C5C8A; }
+  .cat-chip.cat-dev{ background:#EAF3E3; color:#4A7A2E; }
+  .cat-chip.cat-report{ background:#F6E9DD; color:#9C5A26; }
+  .cat-empty{ color:var(--text-soft); font-size:12px; font-style:italic; }
+  .cat-checkboxes label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12.5px;
+    margin-bottom:4px;
+    cursor:pointer;
+  }
+  .version-cat-summary{
+    font-size:11px;
+    color:var(--text-soft);
+    margin-top:4px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .version-cat-summary .cat-chip{ margin:0; }
+  td.col-action{ width:64px; text-align:center; white-space:nowrap;}
+  tr.row-editing td{ background:var(--edit-bg); }
+  tr.drag-over-top td{ box-shadow: inset 0 2px 0 var(--accent); }
+  tr.drag-over-bottom td{ box-shadow: inset 0 -2px 0 var(--accent); }
+  tr.dragging{ opacity:0.4; }
+  .cell-flex{ display:flex; align-items:center; gap:6px; }
+  .drag-handle{
+    cursor:grab;
+    color:var(--text-soft);
+    font-size:13px;
+    user-select:none;
+    padding:0 2px;
+  }
+  .drag-handle:active{cursor:grabbing;}
+  .version-badge{
+    font-family:"SFMono-Regular",Consolas,"Courier New",monospace;
+    background:var(--accent-soft);
+    color:#7A4A1F;
+    padding:2px 7px;
+    border-radius:4px;
+    font-size:12.5px;
+    font-weight:700;
+    letter-spacing:0.2px;
+  }
+  .overdue{ color:var(--danger); font-weight:700; }
+  .pending-chip{
+    display:inline-block;
+    font-size:11.5px;
+    font-weight:700;
+    padding:2px 8px;
+    border-radius:10px;
+    background:#EFE9DC;
+    color:var(--text-soft);
+    letter-spacing:0.3px;
+  }
+  .note-icon{
+    color:var(--text-soft);
+    cursor:help;
+    font-size:12px;
+    margin-left:4px;
+  }
+  .mini-btns{ display:flex; gap:4px; margin-top:6px; }
+  .mini-btns button{
+    border:none;
+    background:transparent;
+    cursor:pointer;
+    font-size:12px;
+    color:var(--text-soft);
+    padding:2px 4px;
+    border-radius:3px;
+  }
+  .mini-btns button:hover{ background:#F2EBDC; color:var(--text); }
+  .mini-btns button.danger:hover{ background:var(--danger-bg); color:var(--danger); }
+  input.cell-input, textarea.cell-input{
+    width:100%;
+    padding:5px 7px;
+    border:1px solid var(--edit-border);
+    border-radius:4px;
+    font-size:13px;
+    font-family:inherit;
+    background:#fff;
+  }
+  textarea.cell-input{ resize:vertical; min-height:32px; }
+  .field-label{ font-size:11px; color:var(--text-soft); margin-bottom:2px; display:block; }
+  .field-block{ margin-bottom:6px; }
+  .save-cancel{ display:flex; gap:6px; margin-top:6px; }
+  .save-cancel button{ font-size:12px; padding:4px 9px; }
+
+  .add-row td{
+    background:#FCFAF4;
+    text-align:left;
+    padding:8px 12px;
+  }
+  .add-link{
+    background:none;
+    border:1px dashed var(--border-strong);
+    color:var(--accent);
+    font-weight:700;
+    font-size:12.5px;
+    padding:5px 12px;
+    border-radius:5px;
+    cursor:pointer;
+  }
+  .add-link:hover{ background:#FBEFE0; }
+  .empty-state{ padding:40px; text-align:center; color:var(--text-soft); }
+
+  /* modal */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(40,34,26,0.35);
+    display:none; align-items:center; justify-content:center; z-index:1000;
+  }
+  .modal-backdrop.show{ display:flex; }
+  .modal{
+    background:#fff;
+    border-radius:8px;
+    padding:22px;
+    width:380px;
+    max-width:90vw;
+    box-shadow:0 8px 30px rgba(0,0,0,0.2);
+  }
+  .modal h3{ margin:0 0 12px; font-size:15px; }
+  .modal p{ font-size:13px; color:var(--text-soft); margin:0 0 16px; line-height:1.6;}
+  .modal .field-block input{
+    width:100%; padding:7px 9px; border:1px solid var(--border-strong); border-radius:5px; font-size:13px;
+  }
+  .unit-toggle-label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:13px;
+    color:var(--text-soft);
+    cursor:pointer;
+    white-space:nowrap;
+    margin-left:auto;
+  }
+  .unit-filter-panel{
+    background:var(--body-bg);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:14px 20px;
+    margin-bottom:16px;
+    font-size:13px;
+  }
+  .unit-filter-title{ font-weight:700; margin-bottom:8px; }
+  .unit-filter-checks{ display:flex; flex-wrap:wrap; gap:10px 18px; margin-bottom:12px; }
+  .unit-filter-check{ display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .unit-filter-subtitle{ font-size:12px; color:var(--text-soft); margin-bottom:6px; }
+  .unit-filter-monthly-list{ display:flex; flex-wrap:wrap; gap:8px 18px; }
+  .unit-filter-monthly-item{
+    font-size:12.5px;
+    background:#FAF5EC;
+    border:1px solid var(--border);
+    border-radius:5px;
+    padding:4px 10px;
+  }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+</style>
+</head>
+<body>
+
+<div class="app-wrap">
+  <div class="auth-bar" id="authBar">
+    <!-- 由 JS 依登入狀態動態填入登入表單 or 使用者資訊 -->
+  </div>
+  <div class="toolbar">
+    <h1>版本開發排程</h1>
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btnAddMonth">＋ 新增月份</button>
+      <button class="btn" id="btnSync">同步</button>
+      <button class="btn" id="btnRefresh">重新整理</button>
+    </div>
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="搜尋版本號 / 項目 / 日期...">
+    </div>
+    <label class="unit-toggle-label">
+      <input type="checkbox" id="unitFilterToggle">
+      依提出單位篩選／統計
+    </label>
+  </div>
+  <div class="meta-row">
+    <span id="phaseNote">Phase 1（Mock Data，尚未連接 Supabase）</span>
+    <span style="display:flex; align-items:center; gap:14px;">
+      <span id="realtimeStatus"></span>
+      <span id="lastUpdated">最後更新：—</span>
+    </span>
+  </div>
+  <div class="unit-filter-panel" id="unitFilterPanel" style="display:none;"></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:130px">開發版本月份</th>
+          <th style="width:170px">版本號</th>
+          <th style="width:120px">Prod上線日期</th>
+          <th style="width:120px">Stage上線日期</th>
+          <th>項目</th>
+          <th style="width:190px">類別</th>
+          <th style="width:120px" id="thUnit">提出單位</th>
+          <th style="width:64px">操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+(function(){
+
+/* ---------------------------------------------------------
+   Phase 2 — Supabase connection
+   1. 到 Supabase 專案設定 → API，複製 Project URL 與 anon public key
+   2. 貼到下面兩個常數
+   3. 到 Supabase SQL Editor 執行 supabase/01_schema.sql（建表）
+      與 supabase/02_seed.sql（選用，寫入示範資料）
+   在設定好之前，頁面會自動改用本機 Mock Data，不會壞掉。
+--------------------------------------------------------- */
+const SUPABASE_URL = 'https://xkieozmalmiytbifjlyv.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhraWVvem1hbG1peXRiaWZqbHl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYzNDgyMzksImV4cCI6MjEwMTkyNDIzOX0.vKz4dNGaL-_l6zXOVL-IXhV9n7tJi24oOwmyJV_E0Hc';
+
+let supabaseClient = null;
+let dataSource = 'mock'; // 'mock' | 'supabase' | 'mock-fallback'
+let lastSupabaseError = '';
+
+function extractErrorMessage(err){
+  if(!err) return '未知錯誤';
+  if(typeof err === 'string') return err;
+  const parts = [];
+  if(err.message) parts.push(err.message);
+  if(err.details) parts.push(err.details);
+  if(err.hint) parts.push('提示：' + err.hint);
+  if(err.code) parts.push('代碼：' + err.code);
+  if(parts.length) return parts.join('｜');
+  try{ return JSON.stringify(err); } catch(e){ return String(err); }
+}
+
+function isSupabaseConfigured(){
+  return SUPABASE_URL && !SUPABASE_URL.startsWith('YOUR_') &&
+         SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('YOUR_');
+}
+
+/* Fetches all three tables and re-assembles the nested
+   Month -> Version -> Item structure the renderer expects. */
+async function fetchFromSupabase(){
+  const [monthsRes, versionsRes, itemsRes] = await Promise.all([
+    supabaseClient.from('release_months').select('*').order('sort_order'),
+    supabaseClient.from('versions').select('*').order('sort_order'),
+    supabaseClient.from('version_items').select('*').order('sort_order')
+  ]);
+  if(monthsRes.error) throw monthsRes.error;
+  if(versionsRes.error) throw versionsRes.error;
+  if(itemsRes.error) throw itemsRes.error;
+
+  const versionRows = versionsRes.data;
+  const itemRows = itemsRes.data;
+
+  return monthsRes.data.map(m => ({
+    id: m.id,
+    name: m.name,
+    sort_order: m.sort_order,
+    updated_at: m.updated_at,
+    versions: versionRows
+      .filter(v => v.release_month_id === m.id)
+      .map(v => ({
+        id: v.id,
+        version_no: v.version_no,
+        prod_date: v.prod_date,
+        stage_date: v.stage_date,
+        prod_note: v.prod_note || '',
+        stage_note: v.stage_note || '',
+        sort_order: v.sort_order,
+        updated_at: v.updated_at,
+        items: itemRows
+          .filter(it => it.version_id === v.id)
+          .map(it => ({
+            id: it.id,
+            item_content: it.item_content,
+            is_pa: !!it.is_pa,
+            is_dev: !!it.is_dev,
+            is_report: !!it.is_report,
+            unit_name: it.unit_name || '',
+            sort_order: it.sort_order,
+            updated_at: it.updated_at
+          }))
+      }))
+  }));
+}
+
+/* ---------------------------------------------------------
+   Phase 5 — Realtime
+   訂閱三張表的 postgres_changes，收到事件後直接「補丁」進本機
+   的 months 陣列並重新渲染，不整頁 reload。
+
+   若某一筆資料正好是目前使用者正在編輯中的那一筆，就先不套用
+   （避免打斷輸入、也避免把樂觀鎖用的 updated_at 悄悄同步掉，
+   讓稍後儲存時仍然能正確偵測衝突），只跳個提示告知。
+--------------------------------------------------------- */
+let realtimeChannel = null;
+
+function findMonthLocal(id){ return months.find(m => m.id === id); }
+function findVersionLocal(versionId){
+  for(const m of months){
+    const v = m.versions.find(v => v.id === versionId);
+    if(v) return { month: m, version: v };
+  }
+  return null;
+}
+function findItemLocal(itemId){
+  for(const m of months){
+    for(const v of m.versions){
+      const it = v.items.find(i => i.id === itemId);
+      if(it) return { month: m, version: v, item: it };
+    }
+  }
+  return null;
+}
+
+function resortAll(){
+  months.sort((a,b)=> a.sort_order - b.sort_order);
+  months.forEach(m => {
+    m.versions.sort((a,b)=> a.sort_order - b.sort_order);
+    m.versions.forEach(v => v.items.sort((a,b)=> a.sort_order - b.sort_order));
+  });
+}
+
+function handleMonthRealtime(payload){
+  const { eventType, new: newRow, old: oldRow } = payload;
+  if(eventType === 'INSERT'){
+    if(!findMonthLocal(newRow.id)){
+      months.push({ id: newRow.id, name: newRow.name, sort_order: newRow.sort_order, updated_at: newRow.updated_at, versions: [] });
+    }
+  } else if(eventType === 'UPDATE'){
+    const m = findMonthLocal(newRow.id);
+    if(m){
+      if(editingKey === 'month:' + m.id){
+        showToast('這個月份剛被其他人更新，儲存時系統會提醒您重新載入');
+      } else {
+        m.name = newRow.name;
+        m.sort_order = newRow.sort_order;
+        m.updated_at = newRow.updated_at;
+      }
+    }
+  } else if(eventType === 'DELETE'){
+    const existed = findMonthLocal(oldRow.id);
+    if(existed){
+      if(editingKey === 'month:' + oldRow.id){
+        editingKey = null;
+        showToast('這個月份已被其他人刪除');
+      }
+      months = months.filter(m => m.id !== oldRow.id);
+    }
+  }
+  resortAll();
+  render();
+}
+
+function handleVersionRealtime(payload){
+  const { eventType, new: newRow, old: oldRow } = payload;
+  if(eventType === 'INSERT'){
+    const m = findMonthLocal(newRow.release_month_id);
+    if(m && !m.versions.find(v => v.id === newRow.id)){
+      m.versions.push({
+        id: newRow.id, version_no: newRow.version_no, prod_date: newRow.prod_date, stage_date: newRow.stage_date,
+        prod_note: newRow.prod_note || '', stage_note: newRow.stage_note || '', sort_order: newRow.sort_order,
+        updated_at: newRow.updated_at, items: []
+      });
+    }
+  } else if(eventType === 'UPDATE'){
+    const ctx = findVersionLocal(newRow.id);
+    if(ctx){
+      if(editingKey === 'version:' + newRow.id){
+        showToast('版本「' + ctx.version.version_no + '」剛被其他人更新，儲存時系統會提醒您重新載入');
+      } else {
+        Object.assign(ctx.version, {
+          version_no: newRow.version_no, prod_date: newRow.prod_date, stage_date: newRow.stage_date,
+          prod_note: newRow.prod_note || '', stage_note: newRow.stage_note || '',
+          sort_order: newRow.sort_order, updated_at: newRow.updated_at
+        });
+      }
+    }
+  } else if(eventType === 'DELETE'){
+    const ctx = findVersionLocal(oldRow.id);
+    if(ctx){
+      if(editingKey === 'version:' + oldRow.id){
+        editingKey = null;
+        showToast('這個版本已被其他人刪除');
+      }
+      ctx.month.versions = ctx.month.versions.filter(v => v.id !== oldRow.id);
+    }
+  }
+  resortAll();
+  render();
+}
+
+function handleItemRealtime(payload){
+  const { eventType, new: newRow, old: oldRow } = payload;
+  if(eventType === 'INSERT'){
+    const ctx = findVersionLocal(newRow.version_id);
+    if(ctx && !ctx.version.items.find(i => i.id === newRow.id)){
+      ctx.version.items.push({
+        id: newRow.id, item_content: newRow.item_content, is_pa: !!newRow.is_pa,
+        is_dev: !!newRow.is_dev, is_report: !!newRow.is_report, unit_name: newRow.unit_name || '',
+        sort_order: newRow.sort_order, updated_at: newRow.updated_at
+      });
+    }
+  } else if(eventType === 'UPDATE'){
+    const ctx = findItemLocal(newRow.id);
+    if(ctx){
+      if(editingKey === 'item:' + newRow.id){
+        showToast('這個項目剛被其他人更新，儲存時系統會提醒您重新載入');
+      } else {
+        Object.assign(ctx.item, {
+          item_content: newRow.item_content, is_pa: !!newRow.is_pa,
+          is_dev: !!newRow.is_dev, is_report: !!newRow.is_report, unit_name: newRow.unit_name || '',
+          sort_order: newRow.sort_order, updated_at: newRow.updated_at
+        });
+      }
+    }
+  } else if(eventType === 'DELETE'){
+    const ctx = findItemLocal(oldRow.id);
+    if(ctx){
+      if(editingKey === 'item:' + oldRow.id){
+        editingKey = null;
+        showToast('這個項目已被其他人刪除');
+      }
+      ctx.version.items = ctx.version.items.filter(i => i.id !== oldRow.id);
+    }
+  }
+  resortAll();
+  render();
+}
+
+function setupRealtime(){
+  if(!supabaseClient || realtimeChannel) return;
+  realtimeChannel = supabaseClient
+    .channel('release-schedule-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'release_months' }, handleMonthRealtime)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'versions' }, handleVersionRealtime)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'version_items' }, handleItemRealtime)
+    .subscribe((status)=> updateRealtimeIndicator(status));
+}
+
+/* ---------------------------------------------------------
+   Phase 4 — 實際寫入 Supabase 的 CRUD 函式
+   所有寫入都只在 dataSource === 'supabase' 時才會呼叫；
+   Mock 模式（沒設定 Supabase）維持跟 Phase 1 一樣，只改本機陣列。
+
+   樂觀鎖（optimistic concurrency）：
+   update 時會帶上 .eq('updated_at', 進入編輯當下記住的時間戳)，
+   如果那筆資料在這期間已經被別人改過，updated_at 就對不上，
+   Supabase 會回傳「更新到 0 筆」而不是報錯，前端再判斷成衝突。
+--------------------------------------------------------- */
+function dbUserLabel(){
+  return currentUser ? (currentUser.email || currentUser.id) : null;
+}
+
+async function dbInsertMonth(name, sort_order){
+  const { data, error } = await supabaseClient
+    .from('release_months')
+    .insert({ name, sort_order })
+    .select()
+    .single();
+  if(error) throw error;
+  return data;
+}
+
+async function dbUpdateMonth(id, patch){
+  const { data, error } = await supabaseClient
+    .from('release_months')
+    .update(patch)
+    .eq('id', id)
+    .select()
+    .single();
+  if(error) throw error;
+  return data;
+}
+
+async function dbDeleteMonth(id){
+  const { error } = await supabaseClient.from('release_months').delete().eq('id', id);
+  if(error) throw error;
+}
+
+async function dbInsertVersion(release_month_id, payload){
+  const { data, error } = await supabaseClient
+    .from('versions')
+    .insert(Object.assign({ release_month_id, updated_by: dbUserLabel() }, payload))
+    .select()
+    .single();
+  if(error) throw error;
+  return data;
+}
+
+/* 回傳 { ok:true, row } 或 { ok:false, conflict:true } */
+async function dbUpdateVersion(id, patch, expectedUpdatedAt){
+  const { data, error } = await supabaseClient
+    .from('versions')
+    .update(Object.assign({}, patch, { updated_by: dbUserLabel() }))
+    .eq('id', id)
+    .eq('updated_at', expectedUpdatedAt)
+    .select();
+  if(error) throw error;
+  if(!data || data.length === 0) return { ok:false, conflict:true };
+  return { ok:true, row: data[0] };
+}
+
+async function dbDeleteVersion(id){
+  const { error } = await supabaseClient.from('versions').delete().eq('id', id);
+  if(error) throw error;
+}
+
+async function dbInsertItem(version_id, payload){
+  const { data, error } = await supabaseClient
+    .from('version_items')
+    .insert(Object.assign({ version_id, updated_by: dbUserLabel() }, payload))
+    .select()
+    .single();
+  if(error) throw error;
+  return data;
+}
+
+async function dbUpdateItem(id, patch, expectedUpdatedAt){
+  const { data, error } = await supabaseClient
+    .from('version_items')
+    .update(Object.assign({}, patch, { updated_by: dbUserLabel() }))
+    .eq('id', id)
+    .eq('updated_at', expectedUpdatedAt)
+    .select();
+  if(error) throw error;
+  if(!data || data.length === 0) return { ok:false, conflict:true };
+  return { ok:true, row: data[0] };
+}
+
+async function dbDeleteItem(id){
+  const { error } = await supabaseClient.from('version_items').delete().eq('id', id);
+  if(error) throw error;
+}
+
+/* 排序寫回：平行送出每一筆 sort_order 更新 */
+async function dbUpdateSortOrders(table, rows){
+  const results = await Promise.all(rows.map(r =>
+    supabaseClient.from(table).update({ sort_order: r.sort_order }).eq('id', r.id)
+  ));
+  const failed = results.find(r => r.error);
+  if(failed) throw failed.error;
+}
+
+function updatePhaseNote(){
+  const el = document.getElementById('phaseNote');
+  if(!el) return;
+  if(dataSource === 'supabase'){
+    el.textContent = 'Phase 5：多人即時同步已啟用（別人新增/編輯/刪除/排序時，畫面會自動更新，不需重新整理）';
+  } else if(dataSource === 'mock-fallback'){
+    el.textContent = '⚠ 無法連線 Supabase，已自動改用本機 Mock Data' + (lastSupabaseError ? '（錯誤：' + lastSupabaseError + '）' : '');
+  } else {
+    el.textContent = 'Phase 1（Mock Data，尚未設定 Supabase：請填入 SUPABASE_URL / ANON_KEY）';
+  }
+}
+
+function updateRealtimeIndicator(status){
+  const el = document.getElementById('realtimeStatus');
+  if(!el) return;
+  if(dataSource !== 'supabase'){ el.textContent = ''; return; }
+  if(status === 'SUBSCRIBED'){
+    el.innerHTML = '<span style="color:#2E6B3E;">🟢 即時同步中</span>';
+  } else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'){
+    el.innerHTML = '<span style="color:var(--danger);">🔴 即時同步中斷，請重新整理</span>';
+  } else if(status === 'CLOSED'){
+    el.innerHTML = '<span style="color:var(--text-soft);">⚪ 即時同步已關閉</span>';
+  } else {
+    el.innerHTML = '<span style="color:var(--text-soft);">🟡 連線中...</span>';
+  }
+}
+
+/* ---------------------------------------------------------
+   Phase 3 — Auth + Role（Viewer / Editor）
+   角色判斷完全以 Supabase RLS 為準，這裡的 currentRole 只是
+   用來決定「要不要顯示」新增/編輯/刪除/拖曳等按鈕；就算有人
+   從瀏覽器把按鈕硬生生塞回畫面，之後 Phase 4 真正寫入資料庫
+   時，資料庫本身的 RLS policy 還是會擋下非 editor 的寫入操作。
+--------------------------------------------------------- */
+let currentUser = null;   // Supabase auth user object，未登入為 null
+let currentRole = 'guest'; // 'guest' | 'viewer' | 'editor'
+
+function canEdit(){
+  return currentRole === 'editor';
+}
+
+async function fetchRole(userId){
+  if(!supabaseClient || !userId) return 'viewer';
+  try{
+    const { data, error } = await supabaseClient
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if(error) throw error;
+    return (data && data.role) || 'viewer';
+  } catch(err){
+    console.error('讀取角色失敗，預設為 viewer', err);
+    return 'viewer';
+  }
+}
+
+async function refreshAuthState(){
+  if(!supabaseClient){
+    currentUser = null;
+    currentRole = 'guest';
+    renderAuthBar();
+    return;
+  }
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  currentUser = session ? session.user : null;
+  currentRole = currentUser ? await fetchRole(currentUser.id) : 'guest';
+  renderAuthBar();
+  render();
+}
+
+function renderAuthBar(){
+  const bar = document.getElementById('authBar');
+  if(!bar) return;
+
+  if(!isSupabaseConfigured()){
+    bar.innerHTML = `<span style="color:var(--text-soft);">尚未設定 Supabase，登入功能停用中（目前為唯讀 Mock Data）</span>`;
+    return;
+  }
+
+  if(currentUser){
+    const roleLabel = currentRole === 'editor' ? 'Editor · 可編輯' : 'Viewer · 唯讀';
+    const roleClass = currentRole === 'editor' ? 'editor' : 'viewer';
+    bar.innerHTML = `
+      <span>已登入：<strong>${escapeHtml(currentUser.email || '')}</strong></span>
+      <span class="role-tag ${roleClass}">${roleLabel}</span>
+      <button class="btn btn-icon" id="btnLogout">登出</button>
+    `;
+    bar.querySelector('#btnLogout').onclick = async ()=>{
+      await supabaseClient.auth.signOut();
+      showToast('已登出');
+    };
+  } else {
+    bar.innerHTML = `
+      <span class="role-tag guest">未登入 · 唯讀</span>
+      <input type="email" id="authEmail" placeholder="Email" autocomplete="username">
+      <input type="password" id="authPassword" placeholder="密碼" autocomplete="current-password">
+      <button class="btn btn-primary btn-icon" id="btnLogin">登入</button>
+      <span class="auth-error" id="authError"></span>
+    `;
+    const doLogin = async ()=>{
+      const email = bar.querySelector('#authEmail').value.trim();
+      const password = bar.querySelector('#authPassword').value;
+      const errEl = bar.querySelector('#authError');
+      errEl.textContent = '';
+      if(!email || !password){ errEl.textContent = '請輸入 Email 與密碼'; return; }
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if(error){ errEl.textContent = '登入失敗：' + error.message; return; }
+      showToast('登入成功');
+    };
+    bar.querySelector('#btnLogin').onclick = doLogin;
+    bar.querySelector('#authPassword').onkeydown = (e)=>{ if(e.key === 'Enter') doLogin(); };
+  }
+}
+
+/* ---------------------------------------------------------
+   Mock data — used until Supabase is configured, and as the
+   automatic fallback if a Supabase fetch fails.
+--------------------------------------------------------- */
+let uidCounter = 1000;
+function uid(){ return 'id_' + (uidCounter++); }
+
+const MOCK_MONTHS = [
+  {
+    id: uid(), name: '七月開發版本', sort_order: 0,
+    versions: [
+      {
+        id: uid(), version_no: 'V06.07.01.FX', prod_date: '2026-07-15', stage_date: '2026-07-08',
+        prod_note: '', stage_note: '', sort_order: 0,
+        items: [
+          { id: uid(), item_content: '[FX] 匯率換算修正', is_pa: false, is_dev: true, is_report: false, unit_name: '財務部', sort_order: 0 }
+        ]
+      },
+      {
+        id: uid(), version_no: 'V06.07.01.VW', prod_date: '2026-07-20', stage_date: '2026-07-13',
+        prod_note: '', stage_note: '', sort_order: 1,
+        items: [
+          { id: uid(), item_content: '[VW] 觀看紀錄優化', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 0 }
+        ]
+      },
+      {
+        id: uid(), version_no: 'V06.07.02.G', prod_date: '2026-08-10', stage_date: '2026-09-01',
+        prod_note: '需先完成資料庫遷移', stage_note: '', sort_order: 2,
+        items: [
+          { id: uid(), item_content: '[PA] 第三方支付串接', is_pa: true, is_dev: true, is_report: false, unit_name: '財務部', sort_order: 0 },
+          { id: uid(), item_content: '[GPS] 會員定位相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 1 },
+          { id: uid(), item_content: '[GPS] 地區限制邏輯調整', is_pa: false, is_dev: true, is_report: false, unit_name: '法務部', sort_order: 2 },
+          { id: uid(), item_content: '[GPS] 異常回報處理', is_pa: false, is_dev: true, is_report: true, unit_name: '客服部', sort_order: 3 }
+        ]
+      }
+    ]
+  },
+  {
+    id: uid(), name: '八月開發版本', sort_order: 1,
+    versions: [
+      {
+        id: uid(), version_no: 'V06.08.01.G', prod_date: '2026-09-05', stage_date: '2026-08-28',
+        prod_note: '', stage_note: '',  sort_order: 0,
+        items: [
+          { id: uid(), item_content: '[GPS] 會員相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 0 }
+        ]
+      }
+    ]
+  }
+];
+
+let months = [];
+let originalMonthsSnapshot = [];
+let searchTerm = '';
+let selectedUnits = new Set();
+let unitFilterVisible = false;
+let editingKey = null; // 'version:<id>' or 'item:<id>' or 'month:<id>'
+let dragData = null;
+
+const tbody = document.getElementById('tbody');
+const toast = document.getElementById('toast');
+
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=> toast.classList.remove('show'), 2200);
+}
+
+function fmtDate(d){
+  if(!d) return '—';
+  const dt = new Date(d + 'T00:00:00');
+  if(isNaN(dt)) return d;
+  return dt.getFullYear() + '/' + (dt.getMonth()+1) + '/' + dt.getDate();
+}
+
+function isOverdue(dateStr){
+  if(!dateStr) return false;
+  const today = new Date('2026-08-10T00:00:00');
+  const dt = new Date(dateStr + 'T00:00:00');
+  return dt < today;
+}
+
+function touch(obj){
+  obj.updated_at = new Date().toISOString();
+  obj.updated_by = '目前使用者';
+}
+
+function setLastUpdated(){
+  const now = new Date();
+  document.getElementById('lastUpdated').textContent =
+    '最後更新：' + now.getFullYear() + '/' + String(now.getMonth()+1).padStart(2,'0') + '/' +
+    String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' +
+    String(now.getMinutes()).padStart(2,'0');
+}
+
+/* ---------------------------------------------------------
+   Modal helper (used for confirm dialogs + add month/version)
+--------------------------------------------------------- */
+function openModal(html, onMount){
+  const backdrop = document.getElementById('modalBackdrop');
+  const content = document.getElementById('modalContent');
+  content.innerHTML = html;
+  backdrop.classList.add('show');
+  if(onMount) onMount(content);
+  backdrop.onclick = (e)=>{ if(e.target === backdrop) closeModal(); };
+}
+function closeModal(){
+  document.getElementById('modalBackdrop').classList.remove('show');
+}
+
+function confirmDialog(title, message, onConfirm, danger){
+  openModal(`
+    <h3>${title}</h3>
+    <p>${message}</p>
+    <div class="modal-actions">
+      <button class="btn" id="mCancel">取消</button>
+      <button class="btn ${danger ? '' : 'btn-primary'}" id="mOk" style="${danger ? 'background:#B3452F;border-color:#B3452F;color:#fff;' : ''}">確認</button>
+    </div>
+  `, (content)=>{
+    content.querySelector('#mCancel').onclick = closeModal;
+    content.querySelector('#mOk').onclick = ()=>{ closeModal(); onConfirm(); };
+  });
+}
+
+/* 樂觀鎖衝突：有人在我編輯的期間已經改過同一筆資料 */
+function showConflictDialog(){
+  openModal(`
+    <h3>此項目已被其他使用者修改</h3>
+    <p>為避免覆蓋別人剛剛儲存的內容，請重新載入最新資料後再繼續編輯。</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="mReload">重新載入</button>
+    </div>
+  `, (content)=>{
+    content.querySelector('#mReload').onclick = async ()=>{
+      closeModal();
+      editingKey = null;
+      showToast('重新載入中...');
+      await initData();
+    };
+  });
+}
+
+/* ---------------------------------------------------------
+   CRUD — Month
+--------------------------------------------------------- */
+async function addMonth(){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  openModal(`
+    <h3>新增開發版本月份</h3>
+    <div class="field-block">
+      <label class="field-label">月份名稱</label>
+      <input type="text" id="mName" placeholder="例如：十二月開發版本">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="mCancel">取消</button>
+      <button class="btn btn-primary" id="mOk">新增</button>
+    </div>
+  `, (content)=>{
+    const input = content.querySelector('#mName');
+    input.focus();
+    content.querySelector('#mCancel').onclick = closeModal;
+    content.querySelector('#mOk').onclick = async ()=>{
+      const name = input.value.trim();
+      if(!name){ input.focus(); return; }
+      const okBtn = content.querySelector('#mOk');
+      okBtn.disabled = true;
+      const sort_order = months.length;
+      try{
+        let newMonth;
+        if(dataSource === 'supabase'){
+          const row = await dbInsertMonth(name, sort_order);
+          newMonth = { id: row.id, name: row.name, sort_order: row.sort_order, updated_at: row.updated_at, versions: [] };
+        } else {
+          newMonth = { id: uid(), name, sort_order, versions: [] };
+        }
+        months.push(newMonth);
+        closeModal();
+        render();
+        showToast('已新增月份「' + name + '」');
+      } catch(err){
+        okBtn.disabled = false;
+        showToast('新增失敗：' + extractErrorMessage(err));
+      }
+    };
+    input.onkeydown = (e)=>{ if(e.key === 'Enter') content.querySelector('#mOk').click(); };
+  });
+}
+
+function deleteMonth(monthId){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  const month = months.find(m => m.id === monthId);
+  if(!month) return;
+  const versionCount = month.versions.length;
+  const itemCount = month.versions.reduce((s,v)=> s + v.items.length, 0);
+  confirmDialog(
+    '刪除「' + month.name + '」',
+    versionCount > 0
+      ? `此月份底下有 ${versionCount} 個版本、共 ${itemCount} 個項目，刪除後將一併移除，且無法復原。確定要刪除嗎？`
+      : '確定要刪除這個月份嗎？',
+    async ()=>{
+      try{
+        if(dataSource === 'supabase'){
+          await dbDeleteMonth(monthId); // FK cascade 會一併刪除底下 versions/items
+        }
+        months = months.filter(m => m.id !== monthId);
+        months.forEach((m,i)=> m.sort_order = i);
+        render();
+        showToast('已刪除月份');
+      } catch(err){
+        showToast('刪除失敗：' + extractErrorMessage(err));
+      }
+    },
+    true
+  );
+}
+
+/* ---------------------------------------------------------
+   CRUD — Version
+--------------------------------------------------------- */
+function addVersion(monthId){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  openModal(`
+    <h3>新增版本</h3>
+    <div class="field-block">
+      <label class="field-label">版本號</label>
+      <input type="text" id="vNo" placeholder="例如：V06.07.03.G">
+    </div>
+    <div class="field-block">
+      <label class="field-label">Prod 上線日期</label>
+      <input type="date" id="vProd">
+    </div>
+    <div class="field-block">
+      <label class="field-label">Stage 上線日期</label>
+      <input type="date" id="vStage">
+    </div>
+    <div class="field-block">
+      <label class="field-label">備註</label>
+      <input type="text" id="vNote" placeholder="選填">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="mCancel">取消</button>
+      <button class="btn btn-primary" id="mOk">新增</button>
+    </div>
+  `, (content)=>{
+    const vNo = content.querySelector('#vNo');
+    vNo.focus();
+    content.querySelector('#mCancel').onclick = closeModal;
+    content.querySelector('#mOk').onclick = async ()=>{
+      const version_no = vNo.value.trim();
+      if(!version_no){ vNo.focus(); return; }
+      const okBtn = content.querySelector('#mOk');
+      okBtn.disabled = true;
+      const month = months.find(m => m.id === monthId);
+      const payload = {
+        version_no,
+        prod_date: content.querySelector('#vProd').value || null,
+        stage_date: content.querySelector('#vStage').value || null,
+        prod_note: content.querySelector('#vNote').value.trim(),
+        stage_note: '',
+        sort_order: month.versions.length
+      };
+      try{
+        let newVersion;
+        if(dataSource === 'supabase'){
+          const row = await dbInsertVersion(monthId, payload);
+          newVersion = {
+            id: row.id, version_no: row.version_no, prod_date: row.prod_date, stage_date: row.stage_date,
+            prod_note: row.prod_note || '', stage_note: row.stage_note || '', sort_order: row.sort_order,
+            updated_at: row.updated_at, items: []
+          };
+        } else {
+          newVersion = Object.assign({ id: uid(), items: [] }, payload);
+        }
+        month.versions.push(newVersion);
+        closeModal();
+        render();
+        showToast('已新增版本「' + version_no + '」');
+      } catch(err){
+        okBtn.disabled = false;
+        showToast('新增失敗：' + extractErrorMessage(err));
+      }
+    };
+  });
+}
+
+function deleteVersion(monthId, versionId){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  const month = months.find(m => m.id === monthId);
+  const version = month.versions.find(v => v.id === versionId);
+  if(!version) return;
+  const itemCount = version.items.length;
+  confirmDialog(
+    '刪除版本「' + version.version_no + '」',
+    itemCount > 0
+      ? `此版本底下有 ${itemCount} 個項目，刪除後將一併移除，且無法復原。確定要刪除嗎？`
+      : '確定要刪除這個版本嗎？',
+    async ()=>{
+      try{
+        if(dataSource === 'supabase'){
+          await dbDeleteVersion(versionId);
+        }
+        month.versions = month.versions.filter(v => v.id !== versionId);
+        month.versions.forEach((v,i)=> v.sort_order = i);
+        render();
+        showToast('已刪除版本');
+      } catch(err){
+        showToast('刪除失敗：' + extractErrorMessage(err));
+      }
+    },
+    true
+  );
+}
+
+/* ---------------------------------------------------------
+   CRUD — Item
+--------------------------------------------------------- */
+async function addItem(monthId, versionId){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  const month = months.find(m => m.id === monthId);
+  const version = month.versions.find(v => v.id === versionId);
+  const payload = {
+    item_content: '', is_pa: false, is_dev: false, is_report: false, unit_name: '',
+    sort_order: version.items.length
+  };
+  try{
+    let item;
+    if(dataSource === 'supabase'){
+      const row = await dbInsertItem(versionId, payload);
+      item = {
+        id: row.id, item_content: row.item_content, is_pa: !!row.is_pa,
+        is_dev: !!row.is_dev, is_report: !!row.is_report, unit_name: row.unit_name || '',
+        sort_order: row.sort_order, updated_at: row.updated_at
+      };
+    } else {
+      item = Object.assign({ id: uid() }, payload);
+    }
+    version.items.push(item);
+    editingKey = 'item:' + item.id;
+    render();
+  } catch(err){
+    showToast('新增失敗：' + extractErrorMessage(err));
+  }
+}
+
+function deleteItem(monthId, versionId, itemId){
+  if(!canEdit()){ showToast('唯讀模式，請以 Editor 帳號登入後再試'); return; }
+  const month = months.find(m => m.id === monthId);
+  const version = month.versions.find(v => v.id === versionId);
+  const item = version.items.find(i => i.id === itemId);
+  if(!item) return;
+  confirmDialog(
+    '刪除項目',
+    '確定要刪除「' + (item.item_content || '（未命名項目）') + '」嗎？',
+    async ()=>{
+      try{
+        if(dataSource === 'supabase'){
+          await dbDeleteItem(itemId);
+        }
+        version.items = version.items.filter(i => i.id !== itemId);
+        version.items.forEach((it,i)=> it.sort_order = i);
+        render();
+        showToast('已刪除項目');
+      } catch(err){
+        showToast('刪除失敗：' + extractErrorMessage(err));
+      }
+    },
+    true
+  );
+}
+
+/* ---------------------------------------------------------
+   Reorder (drag & drop) — updates the local array immediately
+   for a snappy UI, then writes the new sort_order values back
+   to Supabase. If the write fails, the change is rolled back.
+--------------------------------------------------------- */
+function reorderArray(arr, fromIdx, toIdx){
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+  arr.forEach((x,i)=> x.sort_order = i);
+}
+
+async function moveMonth(fromId, toId){
+  if(!canEdit()) return;
+  if(fromId === toId) return;
+  const before = months.map(m => ({ id: m.id, sort_order: m.sort_order }));
+  const fromIdx = months.findIndex(m => m.id === fromId);
+  const toIdx = months.findIndex(m => m.id === toId);
+  reorderArray(months, fromIdx, toIdx);
+  render();
+  if(dataSource === 'supabase'){
+    try{
+      await dbUpdateSortOrders('release_months', months.map(m => ({ id: m.id, sort_order: m.sort_order })));
+      showToast('已調整月份順序');
+    } catch(err){
+      before.forEach(b => { const m = months.find(x => x.id === b.id); if(m) m.sort_order = b.sort_order; });
+      months.sort((a,b)=> a.sort_order - b.sort_order);
+      render();
+      showToast('排序寫入失敗，已還原：' + extractErrorMessage(err));
+    }
+  } else {
+    showToast('已調整月份順序');
+  }
+}
+
+async function moveVersion(monthId, fromId, toId){
+  if(!canEdit()) return;
+  if(fromId === toId) return;
+  const month = months.find(m => m.id === monthId);
+  const before = month.versions.map(v => ({ id: v.id, sort_order: v.sort_order }));
+  const fromIdx = month.versions.findIndex(v => v.id === fromId);
+  const toIdx = month.versions.findIndex(v => v.id === toId);
+  reorderArray(month.versions, fromIdx, toIdx);
+  render();
+  if(dataSource === 'supabase'){
+    try{
+      await dbUpdateSortOrders('versions', month.versions.map(v => ({ id: v.id, sort_order: v.sort_order })));
+      showToast('已調整版本順序');
+    } catch(err){
+      before.forEach(b => { const v = month.versions.find(x => x.id === b.id); if(v) v.sort_order = b.sort_order; });
+      month.versions.sort((a,b)=> a.sort_order - b.sort_order);
+      render();
+      showToast('排序寫入失敗，已還原：' + extractErrorMessage(err));
+    }
+  } else {
+    showToast('已調整版本順序');
+  }
+}
+
+async function moveItem(monthId, versionId, fromId, toId){
+  if(!canEdit()) return;
+  if(fromId === toId) return;
+  const month = months.find(m => m.id === monthId);
+  const version = month.versions.find(v => v.id === versionId);
+  const before = version.items.map(i => ({ id: i.id, sort_order: i.sort_order }));
+  const fromIdx = version.items.findIndex(i => i.id === fromId);
+  const toIdx = version.items.findIndex(i => i.id === toId);
+  reorderArray(version.items, fromIdx, toIdx);
+  render();
+  if(dataSource === 'supabase'){
+    try{
+      await dbUpdateSortOrders('version_items', version.items.map(i => ({ id: i.id, sort_order: i.sort_order })));
+      showToast('已調整項目順序');
+    } catch(err){
+      before.forEach(b => { const i = version.items.find(x => x.id === b.id); if(i) i.sort_order = b.sort_order; });
+      version.items.sort((a,b)=> a.sort_order - b.sort_order);
+      render();
+      showToast('排序寫入失敗，已還原：' + extractErrorMessage(err));
+    }
+  } else {
+    showToast('已調整項目順序');
+  }
+}
+
+/* 把項目從一個版本拖到另一個版本（跨版本移動）
+   insertBeforeItemId 為 null 時代表插到目標版本的最後面（例如拖到
+   該版本的「＋新增項目」列，或拖到一個目前沒有項目的版本上）。 */
+async function moveItemAcrossVersions(fromMonthId, fromVersionId, toMonthId, toVersionId, itemId, insertBeforeItemId){
+  if(!canEdit()) return;
+  const fromMonth = months.find(m => m.id === fromMonthId);
+  const fromVersion = fromMonth && fromMonth.versions.find(v => v.id === fromVersionId);
+  const toMonth = months.find(m => m.id === toMonthId);
+  const toVersion = toMonth && toMonth.versions.find(v => v.id === toVersionId);
+  if(!fromVersion || !toVersion) return;
+
+  const itemIdx = fromVersion.items.findIndex(i => i.id === itemId);
+  if(itemIdx === -1) return;
+
+  const beforeFrom = fromVersion.items.map(i => ({ id: i.id, sort_order: i.sort_order }));
+  const beforeTo = toVersion.items.map(i => ({ id: i.id, sort_order: i.sort_order }));
+
+  const [item] = fromVersion.items.splice(itemIdx, 1);
+  fromVersion.items.forEach((it,i)=> it.sort_order = i);
+
+  let insertIdx = toVersion.items.length;
+  if(insertBeforeItemId){
+    const idx = toVersion.items.findIndex(i => i.id === insertBeforeItemId);
+    if(idx !== -1) insertIdx = idx;
+  }
+  toVersion.items.splice(insertIdx, 0, item);
+  toVersion.items.forEach((it,i)=> it.sort_order = i);
+
+  render();
+
+  if(dataSource === 'supabase'){
+    try{
+      const { data, error } = await supabaseClient
+        .from('version_items')
+        .update({ version_id: toVersionId, sort_order: item.sort_order, updated_by: dbUserLabel() })
+        .eq('id', itemId)
+        .select()
+        .single();
+      if(error) throw error;
+      item.updated_at = data.updated_at;
+      await dbUpdateSortOrders('version_items', fromVersion.items.map(i => ({ id: i.id, sort_order: i.sort_order })));
+      await dbUpdateSortOrders('version_items', toVersion.items.map(i => ({ id: i.id, sort_order: i.sort_order })));
+      showToast('已將項目移動到「' + toVersion.version_no + '」');
+    } catch(err){
+      // 還原：從目標版本移回原本的版本與位置
+      toVersion.items = toVersion.items.filter(i => i.id !== itemId);
+      toVersion.items.forEach((it,i)=> {
+        const orig = beforeTo.find(b => b.id === it.id);
+        it.sort_order = orig ? orig.sort_order : i;
+      });
+      fromVersion.items.splice(itemIdx, 0, item);
+      fromVersion.items.forEach((it,i)=> {
+        const orig = beforeFrom.find(b => b.id === it.id);
+        it.sort_order = orig ? orig.sort_order : i;
+      });
+      render();
+      showToast('移動失敗，已還原：' + extractErrorMessage(err));
+    }
+  } else {
+    showToast('已將項目移動到「' + toVersion.version_no + '」');
+  }
+}
+
+/* ---------------------------------------------------------
+   Search filtering — keeps month/version headers for any
+   version whose own fields match, or that contains a
+   matching item.
+--------------------------------------------------------- */
+function getFilteredMonths(){
+  if(!searchTerm && selectedUnits.size === 0) return months;
+  const term = searchTerm.toLowerCase();
+  const matches = (s) => (s || '').toLowerCase().includes(term);
+  const matchesUnit = (it) => selectedUnits.size === 0 || selectedUnits.has(it.unit_name);
+
+  return months.map(m => {
+    const versions = m.versions.map(v => {
+      const versionMatches = searchTerm ? (matches(v.version_no) || matches(fmtDate(v.prod_date)) || matches(fmtDate(v.stage_date)) || matches(v.prod_note) || matches(v.stage_note)) : false;
+      let items = v.items;
+      if(searchTerm && !versionMatches){
+        items = items.filter(it => matches(it.item_content));
+      }
+      if(selectedUnits.size > 0){
+        items = items.filter(matchesUnit);
+      }
+      if(items.length || (versionMatches && selectedUnits.size === 0)){
+        return Object.assign({}, v, { items });
+      }
+      return null;
+    }).filter(Boolean);
+    return versions.length ? Object.assign({}, m, { versions }) : null;
+  }).filter(Boolean);
+}
+
+function getMonthAllItems(month){
+  return month.versions.reduce((acc, v) => acc.concat(v.items), []);
+}
+
+/* ---------------------------------------------------------
+   Rendering
+--------------------------------------------------------- */
+function render(){
+  if(!canEdit() && editingKey){ editingKey = null; } // 權限被收回時，強制跳出編輯模式
+
+  const showUnits = unitFilterVisible; // 同一個開關：勾選時同時顯示「提出單位」欄位、月統計、篩選面板
+  const thUnit = document.getElementById('thUnit');
+  if(thUnit) thUnit.style.display = showUnits ? '' : 'none';
+  const unitExtra = showUnits ? 1 : 0;
+
+  const data = getFilteredMonths();
+  tbody.innerHTML = '';
+
+  if(data.length === 0){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="${7 + unitExtra}" class="empty-state">${searchTerm ? '找不到符合「' + escapeHtml(searchTerm) + '」的資料' : '尚無資料，請先新增開發版本月份'}</td>`;
+    tbody.appendChild(tr);
+    setLastUpdated();
+    return;
+  }
+
+  data.forEach(month => {
+    // 每個 version 佔用的列數：項目列（至少 1 列，用來顯示「尚無項目」）
+    // 再加上「新增項目」列（僅 canEdit() 時才會渲染這一列）
+    const rowsPerVersion = month.versions.map(v => Math.max(v.items.length, 1) + (canEdit() ? 1 : 0));
+    const monthRowSpan = rowsPerVersion.reduce((a,b)=> a+b, 0) + (canEdit() ? 1 : 0);
+    let monthCellPlaced = false;
+
+    if(month.versions.length === 0){
+      const tr = document.createElement('tr');
+      tr.dataset.role = 'month-empty';
+      tr.dataset.monthId = month.id;
+      tr.appendChild(buildMonthCell(month, monthRowSpanForEmpty()));
+      const td = document.createElement('td');
+      td.colSpan = 6 + unitExtra;
+      if(canEdit()){
+        td.className = 'add-row';
+        td.appendChild(buildAddVersionButton(month.id));
+      } else {
+        td.style.color = 'var(--text-soft)';
+        td.style.fontStyle = 'italic';
+        td.style.padding = '8px 12px';
+        td.textContent = '尚無版本';
+      }
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    month.versions.forEach((version, vIdx) => {
+      const versionRowSpan = rowsPerVersion[vIdx];
+      let versionCellPlaced = false;
+
+      if(version.items.length === 0){
+        const tr = document.createElement('tr');
+        tr.dataset.role = 'version-empty';
+        tr.dataset.monthId = month.id;
+        tr.dataset.versionId = version.id;
+        if(!monthCellPlaced){ tr.appendChild(buildMonthCell(month, monthRowSpan)); monthCellPlaced = true; }
+        tr.appendChild(buildVersionCell(month, version, versionRowSpan));
+        tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
+        tr.appendChild(buildDateCell(month, version, 'stage', versionRowSpan));
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = 2 + unitExtra;
+        emptyTd.style.color = 'var(--text-soft)';
+        emptyTd.style.fontStyle = 'italic';
+        emptyTd.textContent = '尚無項目';
+        tr.appendChild(emptyTd);
+        tbody.appendChild(tr);
+        versionCellPlaced = true;
+      } else {
+        version.items.forEach((item, iIdx) => {
+          const tr = document.createElement('tr');
+          tr.dataset.role = 'item';
+          tr.dataset.monthId = month.id;
+          tr.dataset.versionId = version.id;
+          tr.dataset.itemId = item.id;
+          tr.draggable = canEdit();
+          if(editingKey === 'item:' + item.id) tr.classList.add('row-editing');
+
+          if(!monthCellPlaced){ tr.appendChild(buildMonthCell(month, monthRowSpan)); monthCellPlaced = true; }
+          if(!versionCellPlaced){
+            tr.appendChild(buildVersionCell(month, version, versionRowSpan));
+            tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
+            tr.appendChild(buildDateCell(month, version, 'stage', versionRowSpan));
+            versionCellPlaced = true;
+          }
+          tr.appendChild(buildItemCell(month, version, item));
+          tr.appendChild(buildCategoryCell(month, version, item));
+          if(showUnits) tr.appendChild(buildUnitCell(month, version, item));
+          tr.appendChild(buildItemActionCell(month, version, item));
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // add-item row（僅 Editor 可見）
+      if(canEdit()){
+        const addTr = document.createElement('tr');
+        addTr.dataset.role = 'add-item-row';
+        addTr.dataset.monthId = month.id;
+        addTr.dataset.versionId = version.id;
+        const addTd = document.createElement('td');
+        addTd.colSpan = 3 + unitExtra;
+        addTd.className = 'add-row';
+        addTd.appendChild(buildAddItemButton(month.id, version.id));
+        addTr.appendChild(addTd);
+        tbody.appendChild(addTr);
+      }
+    });
+
+    // add-version row（僅 Editor 可見）
+    if(canEdit()){
+      const addVTr = document.createElement('tr');
+      addVTr.dataset.role = 'add-version-row';
+      const addVTd = document.createElement('td');
+      addVTd.colSpan = 6 + unitExtra;
+      addVTd.className = 'add-row';
+      addVTd.appendChild(buildAddVersionButton(month.id));
+      addVTr.appendChild(addVTd);
+      tbody.appendChild(addVTr);
+    }
+  });
+
+  attachDragHandlers();
+  setLastUpdated();
+  renderUnitFilterPanel();
+
+  const addMonthBtn = document.getElementById('btnAddMonth');
+  if(addMonthBtn) addMonthBtn.style.display = canEdit() ? '' : 'none';
+}
+
+function monthRowSpanForEmpty(){ return 1; }
+
+function getAllUnitNames(){
+  const set = new Set();
+  months.forEach(m => m.versions.forEach(v => v.items.forEach(i => { if(i.unit_name) set.add(i.unit_name); })));
+  return Array.from(set).sort();
+}
+
+function renderUnitFilterPanel(){
+  const panel = document.getElementById('unitFilterPanel');
+  if(!panel) return;
+  if(!unitFilterVisible){ panel.style.display = 'none'; panel.innerHTML = ''; return; }
+  panel.style.display = 'block';
+  panel.innerHTML = '';
+
+  const allUnits = getAllUnitNames();
+  const totalCounts = {};
+  allUnits.forEach(u => totalCounts[u] = 0);
+  months.forEach(m => m.versions.forEach(v => v.items.forEach(i => { if(i.unit_name) totalCounts[i.unit_name]++; })));
+
+  const title = document.createElement('div');
+  title.className = 'unit-filter-title';
+  title.textContent = '依提出單位篩選';
+  panel.appendChild(title);
+
+  const checksWrap = document.createElement('div');
+  checksWrap.className = 'unit-filter-checks';
+  if(allUnits.length === 0){
+    const empty = document.createElement('span');
+    empty.className = 'cat-empty';
+    empty.textContent = '目前沒有任何項目填寫提出單位';
+    checksWrap.appendChild(empty);
+  } else {
+    allUnits.forEach(u => {
+      const label = document.createElement('label');
+      label.className = 'unit-filter-check';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = selectedUnits.has(u);
+      cb.onchange = ()=>{
+        if(cb.checked) selectedUnits.add(u); else selectedUnits.delete(u);
+        render();
+      };
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(u + '（' + totalCounts[u] + '）'));
+      checksWrap.appendChild(label);
+    });
+  }
+  panel.appendChild(checksWrap);
+
+  const monthlyWrap = document.createElement('div');
+  const monthlyTitle = document.createElement('div');
+  monthlyTitle.className = 'unit-filter-subtitle';
+  monthlyTitle.textContent = selectedUnits.size > 0
+    ? '已勾選單位的每月數量：'
+    : '各單位每月數量（尚未勾選，顯示所有已填單位的項目）：';
+  monthlyWrap.appendChild(monthlyTitle);
+
+  const list = document.createElement('div');
+  list.className = 'unit-filter-monthly-list';
+  months.forEach(m => {
+    const allItems = getMonthAllItems(m);
+    const matched = allItems.filter(i => i.unit_name && (selectedUnits.size === 0 || selectedUnits.has(i.unit_name)));
+    if(matched.length === 0) return;
+    const chip = document.createElement('span');
+    chip.className = 'unit-filter-monthly-item';
+    chip.textContent = m.name + '：' + matched.length + ' 筆';
+    list.appendChild(chip);
+  });
+  if(list.children.length === 0){
+    const none = document.createElement('span');
+    none.className = 'cat-empty';
+    none.textContent = '沒有符合的項目';
+    list.appendChild(none);
+  }
+  monthlyWrap.appendChild(list);
+  panel.appendChild(monthlyWrap);
+}
+
+function escapeHtml(s){
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+/* -- cell builders -- */
+
+function buildMonthSummary(month){
+  const allItems = getMonthAllItems(month);
+  if(allItems.length === 0) return null;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'month-summary';
+
+  const catLine = document.createElement('div');
+  catLine.className = 'version-cat-summary';
+  CATEGORY_META.forEach(cat => {
+    const count = allItems.filter(i => i[cat.field]).length;
+    if(count > 0){
+      const chip = document.createElement('span');
+      chip.className = 'cat-chip ' + cat.chipClass;
+      chip.textContent = cat.label + ' ' + count;
+      catLine.appendChild(chip);
+    }
+  });
+  if(catLine.children.length > 0) wrap.appendChild(catLine);
+
+  const unitCounts = {};
+  allItems.forEach(i => { if(i.unit_name){ unitCounts[i.unit_name] = (unitCounts[i.unit_name] || 0) + 1; } });
+  const unitNames = Object.keys(unitCounts).sort();
+  if(unitFilterVisible && unitNames.length > 0){
+    const unitLine = document.createElement('div');
+    unitLine.className = 'version-cat-summary';
+    unitLine.style.marginTop = '3px';
+    unitNames.forEach(name => {
+      const chip = document.createElement('span');
+      chip.className = 'unit-chip';
+      chip.textContent = name + ' ' + unitCounts[name];
+      unitLine.appendChild(chip);
+    });
+    wrap.appendChild(unitLine);
+  }
+
+  return wrap.children.length > 0 ? wrap : null;
+}
+
+function buildMonthCell(month, rowSpan){
+  const td = document.createElement('td');
+  td.className = 'col-month';
+  td.rowSpan = rowSpan;
+  td.dataset.monthId = month.id;
+
+  if(editingKey === 'month:' + month.id){
+    const input = document.createElement('input');
+    input.className = 'cell-input';
+    input.value = month.name;
+    td.appendChild(input);
+    const saveCancel = document.createElement('div');
+    saveCancel.className = 'save-cancel';
+    saveCancel.innerHTML = `<button class="btn btn-icon btn-primary" data-act="save-month">儲存</button><button class="btn btn-icon" data-act="cancel-edit">取消</button>`;
+    td.appendChild(saveCancel);
+    saveCancel.querySelector('[data-act="save-month"]').onclick = async ()=>{
+      const v = input.value.trim();
+      if(!v) return;
+      const saveBtn = saveCancel.querySelector('[data-act="save-month"]');
+      saveBtn.disabled = true;
+      try{
+        if(dataSource === 'supabase'){
+          const row = await dbUpdateMonth(month.id, { name: v });
+          month.name = row.name;
+          month.updated_at = row.updated_at;
+        } else {
+          month.name = v;
+          touch(month);
+        }
+        editingKey = null;
+        render();
+        showToast('已更新月份名稱');
+      } catch(err){
+        saveBtn.disabled = false;
+        showToast('儲存失敗：' + extractErrorMessage(err));
+      }
+    };
+    saveCancel.querySelector('[data-act="cancel-edit"]').onclick = ()=>{ editingKey = null; render(); };
+    setTimeout(()=> input.focus(), 0);
+  } else {
+    const flex = document.createElement('div');
+    flex.className = 'cell-flex';
+    if(canEdit()){
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '⠿';
+      handle.draggable = true;
+      handle.title = '拖曳調整月份順序';
+      handle.dataset.dragType = 'month';
+      handle.dataset.monthId = month.id;
+      flex.appendChild(handle);
+    }
+    const label = document.createElement('span');
+    label.textContent = month.name;
+    flex.appendChild(label);
+    td.appendChild(flex);
+
+    // 每月的類別＋提出單位統計（自動計算，跟項目資料同步，不用手動維護）
+    const summary = buildMonthSummary(month);
+    if(summary) td.appendChild(summary);
+
+    if(canEdit()){
+      const mini = document.createElement('div');
+      mini.className = 'mini-btns';
+      mini.innerHTML = `<button data-act="edit-month" title="編輯月份">✎ 編輯</button><button class="danger" data-act="delete-month" title="刪除月份">🗑 刪除</button>`;
+      mini.querySelector('[data-act="edit-month"]').onclick = ()=>{ editingKey = 'month:' + month.id; render(); };
+      mini.querySelector('[data-act="delete-month"]').onclick = ()=> deleteMonth(month.id);
+      td.appendChild(mini);
+    }
+  }
+  return td;
+}
+
+function buildVersionCell(month, version, rowSpan){
+  const td = document.createElement('td');
+  td.className = 'col-version';
+  td.rowSpan = rowSpan;
+  td.dataset.versionId = version.id;
+
+  if(editingKey === 'version:' + version.id){
+    td.innerHTML = '';
+    // 記住原始日期值，若使用者按「取消」要能還原（Prod/Stage 日期在 buildDateCell 是即時寫回 version 物件的）
+    const originalProdDate = version.prod_date;
+    const originalStageDate = version.stage_date;
+
+    const field1 = document.createElement('div');
+    field1.className = 'field-block';
+    field1.innerHTML = `<label class="field-label">版本號</label>`;
+    const input = document.createElement('input');
+    input.className = 'cell-input';
+    input.value = version.version_no;
+    field1.appendChild(input);
+    td.appendChild(field1);
+
+    const field2 = document.createElement('div');
+    field2.className = 'field-block';
+    field2.innerHTML = `<label class="field-label">備註</label>`;
+    const noteInput = document.createElement('input');
+    noteInput.className = 'cell-input';
+    noteInput.value = version.prod_note || '';
+    field2.appendChild(noteInput);
+    td.appendChild(field2);
+
+    const saveCancel = document.createElement('div');
+    saveCancel.className = 'save-cancel';
+    saveCancel.innerHTML = `<button class="btn btn-icon btn-primary" data-act="save">儲存</button><button class="btn btn-icon" data-act="cancel">取消</button>`;
+    td.appendChild(saveCancel);
+
+    saveCancel.querySelector('[data-act="save"]').onclick = async ()=>{
+      const v = input.value.trim();
+      if(!v) return;
+      const saveBtn = saveCancel.querySelector('[data-act="save"]');
+      saveBtn.disabled = true;
+      const patch = {
+        version_no: v,
+        prod_note: noteInput.value.trim(),
+        prod_date: version.prod_date || null,
+        stage_date: version.stage_date || null,
+        stage_note: version.stage_note || ''
+      };
+      try{
+        if(dataSource === 'supabase'){
+          const result = await dbUpdateVersion(version.id, patch, version.updated_at);
+          if(!result.ok){
+            saveBtn.disabled = false;
+            showConflictDialog();
+            return;
+          }
+          Object.assign(version, {
+            version_no: result.row.version_no,
+            prod_date: result.row.prod_date,
+            stage_date: result.row.stage_date,
+            prod_note: result.row.prod_note || '',
+            stage_note: result.row.stage_note || '',
+            updated_at: result.row.updated_at
+          });
+        } else {
+          Object.assign(version, patch);
+          touch(version);
+        }
+        editingKey = null;
+        render();
+        showToast('已更新版本');
+      } catch(err){
+        saveBtn.disabled = false;
+        showToast('儲存失敗：' + extractErrorMessage(err));
+      }
+    };
+    saveCancel.querySelector('[data-act="cancel"]').onclick = ()=>{
+      version.prod_date = originalProdDate;
+      version.stage_date = originalStageDate;
+      editingKey = null;
+      render();
+    };
+    setTimeout(()=> input.focus(), 0);
+  } else {
+    const flex = document.createElement('div');
+    flex.className = 'cell-flex';
+    if(canEdit()){
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '⠿';
+      handle.draggable = true;
+      handle.title = '拖曳調整版本順序';
+      handle.dataset.dragType = 'version';
+      handle.dataset.monthId = month.id;
+      handle.dataset.versionId = version.id;
+      flex.appendChild(handle);
+    }
+    const badge = document.createElement('span');
+    badge.className = 'version-badge';
+    badge.textContent = version.version_no;
+    flex.appendChild(badge);
+    td.appendChild(flex);
+
+    if(version.prod_note){
+      const note = document.createElement('div');
+      note.style.fontSize = '11px';
+      note.style.color = 'var(--text-soft)';
+      note.style.marginTop = '4px';
+      note.textContent = '📝 ' + version.prod_note;
+      td.appendChild(note);
+    }
+
+    // 自動計算的類別統計（不用手動加減，永遠跟項目的類別勾選同步）
+    if(version.items.length > 0){
+      const summary = document.createElement('div');
+      summary.className = 'version-cat-summary';
+      CATEGORY_META.forEach(cat => {
+        const count = version.items.filter(i => i[cat.field]).length;
+        if(count > 0){
+          const chip = document.createElement('span');
+          chip.className = 'cat-chip ' + cat.chipClass;
+          chip.textContent = cat.label + ' ' + count;
+          summary.appendChild(chip);
+        }
+      });
+      if(summary.children.length > 0) td.appendChild(summary);
+    }
+
+    if(canEdit()){
+      const mini = document.createElement('div');
+      mini.className = 'mini-btns';
+      mini.innerHTML = `<button data-act="edit-version" title="編輯版本">✎ 編輯</button><button class="danger" data-act="delete-version" title="刪除版本">🗑 刪除</button>`;
+      mini.querySelector('[data-act="edit-version"]').onclick = ()=>{ editingKey = 'version:' + version.id; render(); };
+      mini.querySelector('[data-act="delete-version"]').onclick = ()=> deleteVersion(month.id, version.id);
+      td.appendChild(mini);
+    }
+  }
+  return td;
+}
+
+function buildDateCell(month, version, kind, rowSpan){
+  const td = document.createElement('td');
+  td.className = 'col-date';
+  td.rowSpan = rowSpan;
+  const field = kind === 'prod' ? 'prod_date' : 'stage_date';
+
+  if(editingKey === 'version:' + version.id){
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.textContent = kind === 'prod' ? 'Prod 日期' : 'Stage 日期';
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.className = 'cell-input';
+    input.value = version[field] || '';
+
+    const pendingLabel = document.createElement('label');
+    pendingLabel.style.cssText = 'display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-soft); margin-top:4px; cursor:pointer;';
+    const pendingCb = document.createElement('input');
+    pendingCb.type = 'checkbox';
+    pendingCb.checked = !version[field];
+    input.disabled = pendingCb.checked;
+
+    pendingCb.onchange = ()=>{
+      input.disabled = pendingCb.checked;
+      if(pendingCb.checked){
+        version[field] = null;
+        input.value = '';
+      }
+    };
+    input.oninput = ()=>{ version[field] = input.value || null; };
+
+    pendingLabel.appendChild(pendingCb);
+    pendingLabel.appendChild(document.createTextNode('待定'));
+
+    td.appendChild(label);
+    td.appendChild(input);
+    td.appendChild(pendingLabel);
+  } else {
+    if(!version[field]){
+      const span = document.createElement('span');
+      span.className = 'pending-chip';
+      span.textContent = '待定';
+      td.appendChild(span);
+    } else {
+      const span = document.createElement('span');
+      const overdue = isOverdue(version[field]);
+      if(overdue) span.className = 'overdue';
+      span.textContent = fmtDate(version[field]) + (overdue ? ' ⚠' : '');
+      td.appendChild(span);
+    }
+  }
+  return td;
+}
+
+function buildItemCell(month, version, item){
+  const td = document.createElement('td');
+  td.className = 'col-item';
+
+  if(editingKey === 'item:' + item.id){
+    const textarea = document.createElement('textarea');
+    textarea.className = 'cell-input';
+    textarea.value = item.item_content;
+    td.appendChild(textarea);
+    setTimeout(()=> textarea.focus(), 0);
+    td.dataset.editingTextarea = 'true';
+    td._textareaRef = textarea;
+  } else {
+    const flex = document.createElement('div');
+    flex.className = 'cell-flex';
+    if(canEdit()){
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '⠿';
+      handle.title = '拖曳調整項目順序';
+      flex.appendChild(handle);
+    }
+    const span = document.createElement('span');
+    span.textContent = item.item_content || '（未命名項目）';
+    flex.appendChild(span);
+    td.appendChild(flex);
+  }
+  return td;
+}
+
+const CATEGORY_META = [
+  { field: 'is_pa', label: 'PA串接', chipClass: 'cat-pa' },
+  { field: 'is_dev', label: '開發與優化', chipClass: 'cat-dev' },
+  { field: 'is_report', label: '報表類', chipClass: 'cat-report' }
+];
+
+function buildCategoryCell(month, version, item){
+  const td = document.createElement('td');
+  td.className = 'col-category';
+
+  if(editingKey === 'item:' + item.id){
+    const wrap = document.createElement('div');
+    wrap.className = 'cat-checkboxes';
+    td._categoryRefs = {};
+    CATEGORY_META.forEach(cat => {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!item[cat.field];
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(cat.label));
+      wrap.appendChild(label);
+      td._categoryRefs[cat.field] = cb;
+    });
+    td.appendChild(wrap);
+  } else {
+    const active = CATEGORY_META.filter(cat => item[cat.field]);
+    if(active.length === 0){
+      const span = document.createElement('span');
+      span.className = 'cat-empty';
+      span.textContent = '未分類';
+      td.appendChild(span);
+    } else {
+      active.forEach(cat => {
+        const chip = document.createElement('span');
+        chip.className = 'cat-chip ' + cat.chipClass;
+        chip.textContent = cat.label;
+        td.appendChild(chip);
+      });
+    }
+  }
+  return td;
+}
+
+function buildUnitCell(month, version, item){
+  const td = document.createElement('td');
+  td.className = 'col-unit';
+
+  if(editingKey === 'item:' + item.id){
+    const input = document.createElement('input');
+    input.className = 'cell-input';
+    input.placeholder = '例如：業務部';
+    input.value = item.unit_name || '';
+    td.appendChild(input);
+    td._unitRef = input;
+  } else {
+    if(item.unit_name){
+      const chip = document.createElement('span');
+      chip.className = 'unit-chip';
+      chip.textContent = item.unit_name;
+      td.appendChild(chip);
+    } else {
+      const span = document.createElement('span');
+      span.className = 'cat-empty';
+      span.textContent = '—';
+      td.appendChild(span);
+    }
+  }
+  return td;
+}
+
+function buildItemActionCell(month, version, item){
+  const td = document.createElement('td');
+  td.className = 'col-action';
+
+  if(editingKey === 'item:' + item.id){
+    const wrap = document.createElement('div');
+    wrap.className = 'save-cancel';
+    wrap.style.flexDirection = 'column';
+    wrap.innerHTML = `<button class="btn btn-icon btn-primary" data-act="save">儲存</button><button class="btn btn-icon" data-act="cancel">取消</button>`;
+    wrap.querySelector('[data-act="save"]').onclick = async ()=>{
+      const row = td.closest('tr');
+      const itemTd = row.querySelector('.col-item');
+      const content = itemTd._textareaRef ? itemTd._textareaRef.value.trim() : item.item_content;
+      const catTd = row.querySelector('.col-category');
+      const refs = catTd._categoryRefs || {};
+      const unitTd = row.querySelector('.col-unit');
+      const unitValue = unitTd._unitRef ? unitTd._unitRef.value.trim() : (item.unit_name || '');
+      const patch = {
+        item_content: content,
+        is_pa: refs.is_pa ? refs.is_pa.checked : !!item.is_pa,
+        is_dev: refs.is_dev ? refs.is_dev.checked : !!item.is_dev,
+        is_report: refs.is_report ? refs.is_report.checked : !!item.is_report,
+        unit_name: unitValue
+      };
+      const saveBtn = wrap.querySelector('[data-act="save"]');
+      saveBtn.disabled = true;
+      try{
+        if(dataSource === 'supabase'){
+          const result = await dbUpdateItem(item.id, patch, item.updated_at);
+          if(!result.ok){
+            saveBtn.disabled = false;
+            showConflictDialog();
+            return;
+          }
+          Object.assign(item, {
+            item_content: result.row.item_content,
+            is_pa: result.row.is_pa,
+            is_dev: result.row.is_dev,
+            is_report: result.row.is_report,
+            unit_name: result.row.unit_name || '',
+            updated_at: result.row.updated_at
+          });
+        } else {
+          Object.assign(item, patch);
+          touch(item);
+        }
+        editingKey = null;
+        render();
+        showToast('已儲存項目');
+      } catch(err){
+        saveBtn.disabled = false;
+        showToast('儲存失敗：' + extractErrorMessage(err));
+      }
+    };
+    wrap.querySelector('[data-act="cancel"]').onclick = async ()=>{
+      // 如果是剛新增、內容還是空的項目，取消時直接刪除（含資料庫那筆）
+      if(!item.item_content){
+        try{
+          if(dataSource === 'supabase'){
+            await dbDeleteItem(item.id);
+          }
+          version.items = version.items.filter(i => i.id !== item.id);
+          version.items.forEach((it,i)=> it.sort_order = i);
+        } catch(err){
+          showToast('取消失敗：' + extractErrorMessage(err));
+        }
+      }
+      editingKey = null;
+      render();
+    };
+    td.appendChild(wrap);
+  } else if(canEdit()){
+    const mini = document.createElement('div');
+    mini.className = 'mini-btns';
+    mini.style.flexDirection = 'column';
+    mini.innerHTML = `<button data-act="edit-item">✎</button><button class="danger" data-act="delete-item">🗑</button>`;
+    mini.querySelector('[data-act="edit-item"]').onclick = ()=>{ editingKey = 'item:' + item.id; render(); };
+    mini.querySelector('[data-act="delete-item"]').onclick = ()=> deleteItem(month.id, version.id, item.id);
+    td.appendChild(mini);
+  }
+  return td;
+}
+
+function buildAddItemButton(monthId, versionId){
+  const btn = document.createElement('button');
+  btn.className = 'add-link';
+  btn.textContent = '＋ 新增項目';
+  btn.onclick = ()=> addItem(monthId, versionId);
+  return btn;
+}
+
+function buildAddVersionButton(monthId){
+  const btn = document.createElement('button');
+  btn.className = 'add-link';
+  btn.textContent = '＋ 新增版本';
+  btn.onclick = ()=> addVersion(monthId);
+  return btn;
+}
+
+/* ---------------------------------------------------------
+   Drag & drop wiring
+--------------------------------------------------------- */
+function attachDragHandlers(){
+  if(!canEdit()) return; // Viewer/未登入不開放拖曳排序
+
+  // month / version handles
+  tbody.querySelectorAll('.drag-handle[data-drag-type]').forEach(handle => {
+    handle.addEventListener('dragstart', (e)=>{
+      e.stopPropagation();
+      dragData = {
+        type: handle.dataset.dragType,
+        monthId: handle.dataset.monthId,
+        versionId: handle.dataset.versionId
+      };
+      e.dataTransfer.effectAllowed = 'move';
+    });
+  });
+
+  // item rows
+  tbody.querySelectorAll('tr[data-role="item"]').forEach(tr => {
+    tr.addEventListener('dragstart', (e)=>{
+      dragData = {
+        type: 'item',
+        monthId: tr.dataset.monthId,
+        versionId: tr.dataset.versionId,
+        itemId: tr.dataset.itemId
+      };
+      tr.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    tr.addEventListener('dragend', ()=>{
+      tr.classList.remove('dragging');
+      clearDragIndicators();
+    });
+  });
+
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('dragover', (e)=>{
+      if(!dragData) return;
+      e.preventDefault();
+      clearDragIndicators();
+      const rect = tr.getBoundingClientRect();
+      const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+      tr.classList.add(isTopHalf ? 'drag-over-top' : 'drag-over-bottom');
+    });
+    tr.addEventListener('drop', (e)=>{
+      if(!dragData) return;
+      e.preventDefault();
+      clearDragIndicators();
+      handleDrop(tr, dragData);
+      dragData = null;
+    });
+  });
+}
+
+function clearDragIndicators(){
+  tbody.querySelectorAll('.drag-over-top, .drag-over-bottom').forEach(el=>{
+    el.classList.remove('drag-over-top', 'drag-over-bottom');
+  });
+}
+
+function handleDrop(targetTr, drag){
+  if(drag.type === 'month'){
+    const targetMonthId = targetTr.dataset.monthId;
+    if(targetMonthId && targetMonthId !== drag.monthId){
+      moveMonth(drag.monthId, targetMonthId);
+    }
+  } else if(drag.type === 'version'){
+    const targetMonthId = targetTr.dataset.monthId;
+    const targetVersionId = targetTr.dataset.versionId;
+    if(targetMonthId === drag.monthId && targetVersionId && targetVersionId !== drag.versionId){
+      moveVersion(drag.monthId, drag.versionId, targetVersionId);
+    }
+  } else if(drag.type === 'item'){
+    const targetMonthId = targetTr.dataset.monthId;
+    const targetVersionId = targetTr.dataset.versionId;
+    if(!targetVersionId) return; // 拖到沒有版本歸屬的列（例如「＋新增版本」列），不處理
+    const targetItemId = targetTr.dataset.itemId || null;
+
+    if(targetVersionId === drag.versionId){
+      // 同版本內重新排序（原本的行為）
+      if(targetItemId && targetItemId !== drag.itemId){
+        moveItem(drag.monthId, drag.versionId, drag.itemId, targetItemId);
+      }
+    } else {
+      // 拖到別的版本 → 跨版本移動；若目標列沒有 itemId（例如拖到該版本的
+      // 「＋新增項目」列，或拖到一個目前沒有項目的版本），就插到最後面
+      moveItemAcrossVersions(drag.monthId, drag.versionId, targetMonthId, targetVersionId, drag.itemId, targetItemId);
+    }
+  }
+}
+
+/* ---------------------------------------------------------
+   Toolbar wiring
+--------------------------------------------------------- */
+document.getElementById('btnAddMonth').onclick = addMonth;
+document.getElementById('btnSync').onclick = async ()=>{
+  if(dataSource === 'mock'){
+    render();
+    showToast('已同步（尚未設定 Supabase，僅重新繪製本機資料）');
+    return;
+  }
+  showToast('同步中...');
+  await initData();
+  showToast('已從 Supabase 同步最新資料');
+};
+document.getElementById('btnRefresh').onclick = ()=>{
+  confirmDialog(
+    '重新整理',
+    '將會捨棄目前尚未儲存的異動，還原成初始資料。確定要繼續嗎？',
+    ()=>{
+      months = JSON.parse(JSON.stringify(originalMonthsSnapshot));
+      editingKey = null;
+      render();
+      showToast('已重新整理');
+    }
+  );
+};
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  searchTerm = e.target.value.trim();
+  render();
+});
+document.getElementById('unitFilterToggle').addEventListener('change', (e)=>{
+  unitFilterVisible = e.target.checked;
+  if(!unitFilterVisible){ selectedUnits.clear(); }
+  render();
+});
+
+/* ---------------------------------------------------------
+   Initial load — try Supabase first, fall back to Mock Data
+--------------------------------------------------------- */
+async function initData(){
+  if(isSupabaseConfigured() && window.supabase){
+    try{
+      if(!supabaseClient){
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Phase 3: 監聽登入狀態變化（登入/登出/token 自動更新皆會觸發）
+        supabaseClient.auth.onAuthStateChange((_event, session)=>{
+          currentUser = session ? session.user : null;
+          fetchRole(currentUser ? currentUser.id : null).then(role=>{
+            currentRole = currentUser ? role : 'guest';
+            renderAuthBar();
+            render();
+          });
+        });
+      }
+
+      months = await fetchFromSupabase();
+      dataSource = 'supabase';
+      await refreshAuthState();
+      setupRealtime(); // Phase 5：只會真正訂閱一次，之後重複呼叫會被自己擋掉
+    } catch(err){
+      const readable = extractErrorMessage(err);
+      console.error('Supabase 讀取失敗，改用 Mock Data:', readable, err);
+      lastSupabaseError = readable;
+      months = JSON.parse(JSON.stringify(MOCK_MONTHS));
+      dataSource = 'mock-fallback';
+      renderAuthBar();
+    }
+  } else {
+    months = JSON.parse(JSON.stringify(MOCK_MONTHS));
+    dataSource = 'mock';
+    renderAuthBar();
+  }
+  originalMonthsSnapshot = JSON.parse(JSON.stringify(months));
+  editingKey = null;
+  updatePhaseNote();
+  render();
+}
+
+initData();
+})();
+</script>
+</body>
+</html>
