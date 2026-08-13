@@ -32,6 +32,7 @@
     color:var(--text);
     padding:28px;
     -webkit-font-smoothing:antialiased;
+    zoom:1.1; /* 整體字級與間距放大約 10% */
   }
   .app-wrap{
     max-width:1400px;
@@ -207,7 +208,7 @@
     min-width:150px;
   }
   td.col-date{ min-width:120px; vertical-align:middle;}
-  td.col-item{ min-width:220px; }
+  td.col-item{ min-width:220px; font-size:15px; }
   td.col-category{ min-width:170px; }
   td.col-unit{ min-width:110px; }
   .unit-chip{
@@ -229,9 +230,9 @@
     margin:2px 4px 2px 0;
     letter-spacing:0.2px;
   }
-  .cat-chip.cat-pa{ background:#E4EEF8; color:#2C5C8A; }
-  .cat-chip.cat-dev{ background:#EAF3E3; color:#4A7A2E; }
-  .cat-chip.cat-report{ background:#F6E9DD; color:#9C5A26; }
+  .cat-chip.cat-pa{ background:#f9c74f; color:#000000; }
+  .cat-chip.cat-dev{ background:#ffd7ba; color:#000000; }
+  .cat-chip.cat-report{ background:#fb8b24; color:#000000; }
   .cat-empty{ color:var(--text-soft); font-size:12px; font-style:italic; }
   .cat-checkboxes label{
     display:flex;
@@ -250,8 +251,28 @@
     gap:6px;
   }
   .version-cat-summary .cat-chip{ margin:0; }
+  .stats-block-wrap{ display:flex; flex-direction:column; gap:3px; margin-top:4px; }
+  .stats-box{
+    font-size:11px;
+    padding:3px 8px;
+    border-radius:5px;
+    line-height:1.5;
+  }
+  .stats-box-category{ background:#f25c54; color:#ffffff; }
+  .stats-box-unit{ background:#bc3908; color:#ffffff; }
   td.col-action{ width:64px; text-align:center; white-space:nowrap;}
   tr.row-editing td{ background:var(--edit-bg); }
+  tr.row-marked td{ background:#f94144 !important; color:#ffffff; }
+  tr.row-marked .cat-empty, tr.row-marked .pending-chip{ color:#ffffff; opacity:0.9; }
+  .mark-label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    margin-top:6px;
+    cursor:pointer;
+    color:var(--text-soft);
+  }
   tr.drag-over-top td{ box-shadow: inset 0 2px 0 var(--accent); }
   tr.drag-over-bottom td{ box-shadow: inset 0 -2px 0 var(--accent); }
   tr.dragging{ opacity:0.4; }
@@ -266,13 +287,10 @@
   .drag-handle:active{cursor:grabbing;}
   .version-badge{
     font-family:"SFMono-Regular",Consolas,"Courier New",monospace;
-    background:var(--accent-soft);
-    color:#7A4A1F;
-    padding:2px 7px;
-    border-radius:4px;
-    font-size:12.5px;
+    color:#000000;
+    font-size:16px;
     font-weight:700;
-    letter-spacing:0.2px;
+    letter-spacing:0.3px;
   }
   .overdue{ color:var(--danger); font-weight:700; }
   .pending-chip{
@@ -424,12 +442,12 @@
         <tr>
           <th style="width:130px">開發版本月份</th>
           <th style="width:170px">版本號</th>
-          <th style="width:120px">Prod上線日期</th>
           <th style="width:120px">Stage上線日期</th>
+          <th style="width:120px">Prod日期</th>
           <th>項目</th>
           <th style="width:190px">類別</th>
           <th style="width:120px" id="thUnit">提出單位</th>
-          <th style="width:64px">操作</th>
+          <th style="width:64px" id="thAction">操作</th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
@@ -518,6 +536,7 @@ async function fetchFromSupabase(){
             is_dev: !!it.is_dev,
             is_report: !!it.is_report,
             unit_name: it.unit_name || '',
+            is_marked: !!it.is_marked,
             sort_order: it.sort_order,
             updated_at: it.updated_at
           }))
@@ -639,6 +658,7 @@ function handleItemRealtime(payload){
       ctx.version.items.push({
         id: newRow.id, item_content: newRow.item_content, is_pa: !!newRow.is_pa,
         is_dev: !!newRow.is_dev, is_report: !!newRow.is_report, unit_name: newRow.unit_name || '',
+        is_marked: !!newRow.is_marked,
         sort_order: newRow.sort_order, updated_at: newRow.updated_at
       });
     }
@@ -651,6 +671,7 @@ function handleItemRealtime(payload){
         Object.assign(ctx.item, {
           item_content: newRow.item_content, is_pa: !!newRow.is_pa,
           is_dev: !!newRow.is_dev, is_report: !!newRow.is_report, unit_name: newRow.unit_name || '',
+          is_marked: !!newRow.is_marked,
           sort_order: newRow.sort_order, updated_at: newRow.updated_at
         });
       }
@@ -787,7 +808,10 @@ function updatePhaseNote(){
   const el = document.getElementById('phaseNote');
   if(!el) return;
   if(dataSource === 'supabase'){
-    el.textContent = 'Phase 5：多人即時同步已啟用（別人新增/編輯/刪除/排序時，畫面會自動更新，不需重新整理）';
+    // 這段技術性狀態說明只有 Editor（編輯狀態）才需要看到，一般檢視者看到只會覺得雜訊
+    el.textContent = canEdit()
+      ? 'Phase 5：多人即時同步已啟用（別人新增/編輯/刪除/排序時，畫面會自動更新，不需重新整理）'
+      : '';
   } else if(dataSource === 'mock-fallback'){
     el.textContent = '⚠ 無法連線 Supabase，已自動改用本機 Mock Data' + (lastSupabaseError ? '（錯誤：' + lastSupabaseError + '）' : '');
   } else {
@@ -913,24 +937,24 @@ const MOCK_MONTHS = [
         id: uid(), version_no: 'V06.07.01.FX', prod_date: '2026-07-15', stage_date: '2026-07-08',
         prod_note: '', stage_note: '', sort_order: 0,
         items: [
-          { id: uid(), item_content: '[FX] 匯率換算修正', is_pa: false, is_dev: true, is_report: false, unit_name: '財務部', sort_order: 0 }
+          { id: uid(), item_content: '[FX] 匯率換算修正', is_pa: false, is_dev: true, is_report: false, unit_name: '財務部', is_marked: false, sort_order: 0 }
         ]
       },
       {
         id: uid(), version_no: 'V06.07.01.VW', prod_date: '2026-07-20', stage_date: '2026-07-13',
         prod_note: '', stage_note: '', sort_order: 1,
         items: [
-          { id: uid(), item_content: '[VW] 觀看紀錄優化', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 0 }
+          { id: uid(), item_content: '[VW] 觀看紀錄優化', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', is_marked: false, sort_order: 0 }
         ]
       },
       {
         id: uid(), version_no: 'V06.07.02.G', prod_date: '2026-08-10', stage_date: '2026-09-01',
         prod_note: '需先完成資料庫遷移', stage_note: '', sort_order: 2,
         items: [
-          { id: uid(), item_content: '[PA] 第三方支付串接', is_pa: true, is_dev: true, is_report: false, unit_name: '財務部', sort_order: 0 },
-          { id: uid(), item_content: '[GPS] 會員定位相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 1 },
-          { id: uid(), item_content: '[GPS] 地區限制邏輯調整', is_pa: false, is_dev: true, is_report: false, unit_name: '法務部', sort_order: 2 },
-          { id: uid(), item_content: '[GPS] 異常回報處理', is_pa: false, is_dev: true, is_report: true, unit_name: '客服部', sort_order: 3 }
+          { id: uid(), item_content: '[PA] 第三方支付串接', is_pa: true, is_dev: true, is_report: false, unit_name: '財務部', is_marked: false, sort_order: 0 },
+          { id: uid(), item_content: '[GPS] 會員定位相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', is_marked: true, sort_order: 1 },
+          { id: uid(), item_content: '[GPS] 地區限制邏輯調整', is_pa: false, is_dev: true, is_report: false, unit_name: '法務部', is_marked: false, sort_order: 2 },
+          { id: uid(), item_content: '[GPS] 異常回報處理', is_pa: false, is_dev: true, is_report: true, unit_name: '客服部', is_marked: false, sort_order: 3 }
         ]
       }
     ]
@@ -942,7 +966,7 @@ const MOCK_MONTHS = [
         id: uid(), version_no: 'V06.08.01.G', prod_date: '2026-09-05', stage_date: '2026-08-28',
         prod_note: '', stage_note: '',  sort_order: 0,
         items: [
-          { id: uid(), item_content: '[GPS] 會員相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', sort_order: 0 }
+          { id: uid(), item_content: '[GPS] 會員相關功能', is_pa: false, is_dev: true, is_report: false, unit_name: '產品部', is_marked: false, sort_order: 0 }
         ]
       }
     ]
@@ -1220,7 +1244,7 @@ async function addItem(monthId, versionId){
   const month = months.find(m => m.id === monthId);
   const version = month.versions.find(v => v.id === versionId);
   const payload = {
-    item_content: '', is_pa: false, is_dev: false, is_report: false, unit_name: '',
+    item_content: '', is_pa: false, is_dev: false, is_report: false, unit_name: '', is_marked: false,
     sort_order: version.items.length
   };
   try{
@@ -1230,6 +1254,7 @@ async function addItem(monthId, versionId){
       item = {
         id: row.id, item_content: row.item_content, is_pa: !!row.is_pa,
         is_dev: !!row.is_dev, is_report: !!row.is_report, unit_name: row.unit_name || '',
+        is_marked: !!row.is_marked,
         sort_order: row.sort_order, updated_at: row.updated_at
       };
     } else {
@@ -1460,12 +1485,17 @@ function render(){
   if(thUnit) thUnit.style.display = showUnits ? '' : 'none';
   const unitExtra = showUnits ? 1 : 0;
 
+  const showAction = canEdit(); // 檢視模式（非 Editor）完全隱藏「操作」欄位
+  const thAction = document.getElementById('thAction');
+  if(thAction) thAction.style.display = showAction ? '' : 'none';
+  const actionExtra = showAction ? 1 : 0;
+
   const data = getFilteredMonths();
   tbody.innerHTML = '';
 
   if(data.length === 0){
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td colspan="${7 + unitExtra}" class="empty-state">${searchTerm ? '找不到符合「' + escapeHtml(searchTerm) + '」的資料' : '尚無資料，請先新增開發版本月份'}</td>`;
+    tr.innerHTML = `<td colspan="${6 + unitExtra + actionExtra}" class="empty-state">${searchTerm ? '找不到符合「' + escapeHtml(searchTerm) + '」的資料' : '尚無資料，請先新增開發版本月份'}</td>`;
     tbody.appendChild(tr);
     setLastUpdated();
     return;
@@ -1484,7 +1514,7 @@ function render(){
       tr.dataset.monthId = month.id;
       tr.appendChild(buildMonthCell(month, monthRowSpanForEmpty()));
       const td = document.createElement('td');
-      td.colSpan = 6 + unitExtra;
+      td.colSpan = 5 + unitExtra + actionExtra;
       if(canEdit()){
         td.className = 'add-row';
         td.appendChild(buildAddVersionButton(month.id));
@@ -1510,8 +1540,8 @@ function render(){
         tr.dataset.versionId = version.id;
         if(!monthCellPlaced){ tr.appendChild(buildMonthCell(month, monthRowSpan)); monthCellPlaced = true; }
         tr.appendChild(buildVersionCell(month, version, versionRowSpan));
-        tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
         tr.appendChild(buildDateCell(month, version, 'stage', versionRowSpan));
+        tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
         const emptyTd = document.createElement('td');
         emptyTd.colSpan = 2 + unitExtra;
         emptyTd.style.color = 'var(--text-soft)';
@@ -1529,18 +1559,19 @@ function render(){
           tr.dataset.itemId = item.id;
           tr.draggable = canEdit();
           if(editingKey === 'item:' + item.id) tr.classList.add('row-editing');
+          if(item.is_marked) tr.classList.add('row-marked');
 
           if(!monthCellPlaced){ tr.appendChild(buildMonthCell(month, monthRowSpan)); monthCellPlaced = true; }
           if(!versionCellPlaced){
             tr.appendChild(buildVersionCell(month, version, versionRowSpan));
-            tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
             tr.appendChild(buildDateCell(month, version, 'stage', versionRowSpan));
+            tr.appendChild(buildDateCell(month, version, 'prod', versionRowSpan));
             versionCellPlaced = true;
           }
           tr.appendChild(buildItemCell(month, version, item));
           tr.appendChild(buildCategoryCell(month, version, item));
           if(showUnits) tr.appendChild(buildUnitCell(month, version, item));
-          tr.appendChild(buildItemActionCell(month, version, item));
+          if(showAction) tr.appendChild(buildItemActionCell(month, version, item));
 
           tbody.appendChild(tr);
         });
@@ -1577,6 +1608,7 @@ function render(){
   attachDragHandlers();
   setLastUpdated();
   renderUnitFilterPanel();
+  updatePhaseNote();
 
   const addMonthBtn = document.getElementById('btnAddMonth');
   if(addMonthBtn) addMonthBtn.style.display = canEdit() ? '' : 'none';
@@ -1669,43 +1701,43 @@ function escapeHtml(s){
 
 /* -- cell builders -- */
 
-function buildMonthSummary(month){
-  const allItems = getMonthAllItems(month);
-  if(allItems.length === 0) return null;
-
+/* 把一組項目的類別統計/單位統計整理成「一區一個顏色」的兩個色塊，
+   而不是每個類別、每個單位各自一個小標籤（tag 太多會很亂）。
+   月份彙總、版本彙總都共用這個函式。 */
+function buildStatsBlock(items){
   const wrap = document.createElement('div');
-  wrap.className = 'month-summary';
+  wrap.className = 'stats-block-wrap';
 
-  const catLine = document.createElement('div');
-  catLine.className = 'version-cat-summary';
-  CATEGORY_META.forEach(cat => {
-    const count = allItems.filter(i => i[cat.field]).length;
-    if(count > 0){
-      const chip = document.createElement('span');
-      chip.className = 'cat-chip ' + cat.chipClass;
-      chip.textContent = cat.label + ' ' + count;
-      catLine.appendChild(chip);
+  const catParts = CATEGORY_META
+    .map(cat => ({ label: cat.label, count: items.filter(i => i[cat.field]).length }))
+    .filter(c => c.count > 0)
+    .map(c => c.label + ' ' + c.count);
+  if(catParts.length > 0){
+    const catBox = document.createElement('div');
+    catBox.className = 'stats-box stats-box-category';
+    catBox.textContent = catParts.join('・');
+    wrap.appendChild(catBox);
+  }
+
+  if(unitFilterVisible){
+    const unitCounts = {};
+    items.forEach(i => { if(i.unit_name){ unitCounts[i.unit_name] = (unitCounts[i.unit_name] || 0) + 1; } });
+    const unitNames = Object.keys(unitCounts).sort();
+    if(unitNames.length > 0){
+      const unitBox = document.createElement('div');
+      unitBox.className = 'stats-box stats-box-unit';
+      unitBox.textContent = unitNames.map(n => n + ' ' + unitCounts[n]).join('・');
+      wrap.appendChild(unitBox);
     }
-  });
-  if(catLine.children.length > 0) wrap.appendChild(catLine);
-
-  const unitCounts = {};
-  allItems.forEach(i => { if(i.unit_name){ unitCounts[i.unit_name] = (unitCounts[i.unit_name] || 0) + 1; } });
-  const unitNames = Object.keys(unitCounts).sort();
-  if(unitFilterVisible && unitNames.length > 0){
-    const unitLine = document.createElement('div');
-    unitLine.className = 'version-cat-summary';
-    unitLine.style.marginTop = '3px';
-    unitNames.forEach(name => {
-      const chip = document.createElement('span');
-      chip.className = 'unit-chip';
-      chip.textContent = name + ' ' + unitCounts[name];
-      unitLine.appendChild(chip);
-    });
-    wrap.appendChild(unitLine);
   }
 
   return wrap.children.length > 0 ? wrap : null;
+}
+
+function buildMonthSummary(month){
+  const allItems = getMonthAllItems(month);
+  if(allItems.length === 0) return null;
+  return buildStatsBlock(allItems);
 }
 
 function buildMonthCell(month, rowSpan){
@@ -1892,21 +1924,7 @@ function buildVersionCell(month, version, rowSpan){
       td.appendChild(note);
     }
 
-    // 自動計算的類別統計（不用手動加減，永遠跟項目的類別勾選同步）
-    if(version.items.length > 0){
-      const summary = document.createElement('div');
-      summary.className = 'version-cat-summary';
-      CATEGORY_META.forEach(cat => {
-        const count = version.items.filter(i => i[cat.field]).length;
-        if(count > 0){
-          const chip = document.createElement('span');
-          chip.className = 'cat-chip ' + cat.chipClass;
-          chip.textContent = cat.label + ' ' + count;
-          summary.appendChild(chip);
-        }
-      });
-      if(summary.children.length > 0) td.appendChild(summary);
-    }
+    // 類別／單位統計只顯示在「開發版本月份」欄位，這裡不重複顯示，避免 tag 太多太亂
 
     if(canEdit()){
       const mini = document.createElement('div');
@@ -1929,7 +1947,7 @@ function buildDateCell(month, version, kind, rowSpan){
   if(editingKey === 'version:' + version.id){
     const label = document.createElement('label');
     label.className = 'field-label';
-    label.textContent = kind === 'prod' ? 'Prod 日期' : 'Stage 日期';
+    label.textContent = kind === 'prod' ? 'Prod 日期' : 'Stage上線日期';
     const input = document.createElement('input');
     input.type = 'date';
     input.className = 'cell-input';
@@ -1986,6 +2004,21 @@ function buildItemCell(month, version, item){
     setTimeout(()=> textarea.focus(), 0);
     td.dataset.editingTextarea = 'true';
     td._textareaRef = textarea;
+
+    // 註記：勾選後代表「本週新增／調整」，存檔後整列會變成醒目紅底
+    const markLabel = document.createElement('label');
+    markLabel.className = 'mark-label';
+    const markCb = document.createElement('input');
+    markCb.type = 'checkbox';
+    markCb.checked = !!item.is_marked;
+    markCb.onchange = ()=>{
+      const tr = td.closest('tr');
+      if(tr) tr.classList.toggle('row-marked', markCb.checked);
+    };
+    markLabel.appendChild(markCb);
+    markLabel.appendChild(document.createTextNode('🔖 註記（本週新增／調整）'));
+    td.appendChild(markLabel);
+    td._markRef = markCb;
   } else {
     const flex = document.createElement('div');
     flex.className = 'cell-flex';
@@ -2092,12 +2125,14 @@ function buildItemActionCell(month, version, item){
       const refs = catTd._categoryRefs || {};
       const unitTd = row.querySelector('.col-unit');
       const unitValue = unitTd._unitRef ? unitTd._unitRef.value.trim() : (item.unit_name || '');
+      const markValue = itemTd._markRef ? itemTd._markRef.checked : !!item.is_marked;
       const patch = {
         item_content: content,
         is_pa: refs.is_pa ? refs.is_pa.checked : !!item.is_pa,
         is_dev: refs.is_dev ? refs.is_dev.checked : !!item.is_dev,
         is_report: refs.is_report ? refs.is_report.checked : !!item.is_report,
-        unit_name: unitValue
+        unit_name: unitValue,
+        is_marked: markValue
       };
       const saveBtn = wrap.querySelector('[data-act="save"]');
       saveBtn.disabled = true;
@@ -2115,6 +2150,7 @@ function buildItemActionCell(month, version, item){
             is_dev: result.row.is_dev,
             is_report: result.row.is_report,
             unit_name: result.row.unit_name || '',
+            is_marked: !!result.row.is_marked,
             updated_at: result.row.updated_at
           });
         } else {
